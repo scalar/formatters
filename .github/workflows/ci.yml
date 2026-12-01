@@ -93,7 +93,7 @@ jobs:
       # The Ruby itself does not decide the output: RuboCop parses through the pinned prism gem,
       # because the package targets Ruby 3.4. It is pinned anyway, so a run is reproducible.
       - name: Setup Ruby
-        uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
         with:
           ruby-version: '4.0'
 
@@ -113,7 +113,7 @@ jobs:
       # which holds the checksum, and build.sh, which holds the version. The script still verifies
       # the checksum of a restored jar.
       - name: Cache the ktfmt jar
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/kotlin_fmt/work
           key: ktfmt-${{ hashFiles('build/kotlin_fmt/ktfmt.sh', 'build/kotlin_fmt/build.sh') }}
