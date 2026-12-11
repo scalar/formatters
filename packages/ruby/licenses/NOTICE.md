@@ -26,7 +26,7 @@ Applies to these 50 components, each under its own copyright notice:
 - **crossbeam-epoch** 0.9.21 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2019 The Crossbeam Project Developers.
 - **crossbeam-utils** 0.8.23 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2019 The Crossbeam Project Developers.
 - **fancy-regex** 0.14.0 (rbcop_fmt.wasm): Copyright 2015 The Fancy Regex Authors.
-- **form_urlencoded** 1.2.2 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2016 The rust-url developers.
+- **form_urlencoded** 1.2.3 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2016 The rust-url developers.
 - **glob** 0.3.4 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2014 The Rust Project Developers.
 - **idna** 1.1.0 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2025 The rust-url developers.
 - **idna_adapter** 1.2.2 (rbcop_fmt.wasm; offered as Apache-2.0 OR MIT): Copyright (c) The rust-url developers.
@@ -62,7 +62,7 @@ Applies to these 50 components, each under its own copyright notice:
 - **toml_writer** 1.1.3+spec-1.1.0 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) Individual contributors.
 - **unicode-display_width** 3.3.0 (rbcop_fmt.wasm): Copyright (c) 2011, 2015-2026 Jan Lelis. rbcop's display-width table was generated from it and is compiled in.
 - **unicode-emoji** 4.3.0 (rbcop_fmt.wasm): Copyright (c) 2017-2026 Jan Lelis, https://janlelis.com. The source of unicode-display_width's emoji data, and so of the same table.
-- **url** 2.5.8 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2025 The rust-url developers.
+- **url** 2.5.9 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2025 The rust-url developers.
 - **utf8_iter** 1.0.4 (rbcop_fmt.wasm; offered as Apache-2.0 OR MIT): Copyright Mozilla Foundation.
 - **wasi-libc** wasi-sdk 25 (rbcop_fmt.wasm; offered as Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT): no copyright line in its license text.
 - **winnow** 1.0.4 (rbcop_fmt.wasm): no copyright line in its license text.

@@ -5,7 +5,7 @@ inputs:
   node-version:
     description: Exact Node version to install. The default is what every job but the Node smoke test wants.
     required: false
-    default: 26.7.0
+    default: 26.15.0
 
 runs:
   using: composite
@@ -21,7 +21,7 @@ runs:
     # cached build predated 24.15.0, where V8 starts accepting the `try_table` opcode TeaVM emits,
     # so both modules failed to compile at all. See packages/java/src/boot-module.ts.
     #
-    # 26.7.0 rather than the LTS line, because the engine is the part of Node these packages
+    # 26.15.0 rather than the LTS line, because the engine is the part of Node these packages
     # actually run on and 26 carries V8 14.6 against 24's 13.6. This is a toolchain pin and nothing
     # more: the floor the packages publish in `engines` is still 24.15.0, and the Node smoke test
     # runs that end of the range too, which is the only thing keeping that number honest.
