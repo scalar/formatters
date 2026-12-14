@@ -8,22 +8,21 @@ Built by `build/swift_fmt/build.sh`; the versions are pinned there.
 
 | Component | Version | License | Text |
 |---|---|---|---|
-| swift-format | 604.0.0 | Apache-2.0 with Runtime Library Exception | `swift-format-LICENSE` |
-| swift-syntax | pinned by swift-format's `Package.resolved` | Apache-2.0 with Runtime Library Exception | same text |
-| swift-markdown | pinned by swift-format's `Package.resolved` | Apache-2.0 with Runtime Library Exception | same text |
-| swift-cmark | pinned by swift-format's `Package.resolved` | BSD-2-Clause | `swift-cmark-LICENSE` |
+| SwiftFormat | 0.64.7 | MIT | `SwiftFormat-LICENSE` |
 | Swift standard library and Foundation | 6.4.2 | Apache-2.0 with Runtime Library Exception | `swift-runtime-LICENSE` |
 
-Every one of these is permissive and asks only for attribution.
+Both are permissive and ask only for attribution.
+
+SwiftFormat has no package dependencies. It is not shipped unmodified:
+`build/swift_fmt/swiftformat-wasi.patch` gates the code that runs on Dispatch
+queues behind `canImport(Dispatch)`, which the WASI SDK does not provide, and
+adds one function, `formatSourceLikeStdin`, at the end of
+`Sources/CommandLine.swift`.
 
 The **Runtime Library Exception** is the reason this artifact can be shipped
 without the usual Apache-2.0 obligations attaching to the code that links
-against it. It is reproduced at the end of `swift-format-LICENSE`, as the Swift
+against it. It is reproduced at the end of `swift-runtime-LICENSE`, as the Swift
 project distributes it.
-
-`swift-argument-parser` is a dependency of swift-format's *CLI* target, which is
-not built here — the CLI imports Dispatch, which the WASI SDK does not provide —
-so no part of it is embedded and it is not listed above.
 
 The Swift toolchain and the Swift SDK for WebAssembly are build-time
 dependencies. They produce the artifact; only their runtime libraries end up

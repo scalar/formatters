@@ -1,11 +1,11 @@
 {
   "name": "@scalar/swift-fmt",
   "version": "0.3.1",
-  "description": "Swift formatter (swift-format on wasm) - runs on plain Node, no Swift toolchain",
+  "description": "Swift formatter (SwiftFormat on wasm) - runs on plain Node, no Swift toolchain",
   "keywords": [
     "swift",
     "formatter",
-    "swift-format",
+    "swiftformat",
     "wasm",
     "swiftwasm",
     "typescript"

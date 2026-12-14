@@ -35,15 +35,15 @@ const init = async (options?: InitOptions): Promise<void> => {
  * The browser entry point, resolved through the `browser` export condition.
  *
  * `format` has the same signature and the same output as it does under Node -
- * it is the same swift-format, and the same `createFormat` around it. The only
+ * it is the same SwiftFormat, and the same `createFormat` around it. The only
  * difference is where the wasm comes from, and `init` is here for the cases
  * where that needs saying explicitly.
  *
  * `formatSync` is here too, for callers whose seams cannot await. It needs
  * `await init()` first, which is the one thing booting can never avoid.
  *
- * This is the largest artifact in the repo by a wide margin: 12.5MB over the
- * wire, 49.4MB of wasm to compile, and ~75MB of linear memory once warm. Run it
+ * This is the largest artifact in the repo by a wide margin: 12.2MB over the
+ * wire, 47.2MB of wasm to compile, and ~60MB of linear memory once warm. Run it
  * in a worker, and load it behind an explicit user action rather than on page
  * load - `init` exists partly so that download can be scheduled deliberately.
  */

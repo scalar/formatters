@@ -56,7 +56,7 @@ const CASES: BrowserCase[] = [
     directory: 'swift',
     artifact: 'swift_fmt.wasm.br',
     source: 'struct P{var x:Int\nvar y:Int}',
-    expected: 'struct P {\n  var x: Int\n  var y: Int\n}\n',
+    expected: 'struct P { var x: Int\n    var y: Int\n}\n',
   },
   {
     directory: 'ruby',

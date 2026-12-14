@@ -1,0 +1,212 @@
+diff --git a/Sources/CommandLine.swift b/Sources/CommandLine.swift
+index 7d1a16b..1ca6575 100644
+--- a/Sources/CommandLine.swift
++++ b/Sources/CommandLine.swift
+@@ -69,6 +69,7 @@ public extension CLI {
+     /// The `--color` mode of the current run
+     internal(set) static var colorMode = ColorMode.auto
+ 
++    #if canImport(Dispatch)
+     /// Run the CLI with the specified input arguments
+     static func run(in directory: String, with args: [String] = CommandLine.arguments) -> ExitCode {
+         processArguments(args, environment: ProcessInfo.processInfo.environment, in: directory)
+@@ -78,6 +79,7 @@ public extension CLI {
+     static func run(in directory: String, with argumentString: String) -> ExitCode {
+         run(in: directory, with: parseArguments(argumentString))
+     }
++    #endif
+ }
+ 
+ private var quietMode = false
+@@ -427,6 +429,7 @@ typealias OutputFlags = (
+     filesFailed: Int
+ )
+ 
++#if canImport(Dispatch) // processArguments reads stdin on a Dispatch queue
+ func processArguments(_ args: [String], environment: [String: String] = [:], in directory: String) -> ExitCode {
+     var errors = [Error]()
+     var verbose = false
+@@ -1008,6 +1011,7 @@ func processArguments(_ args: [String], environment: [String: String] = [:], in
+         return .error
+     }
+ }
++#endif
+ 
+ func write(_ output: String, to file: URL) throws {
+     do {
+@@ -1064,6 +1068,7 @@ func printResult(_ dryrun: Bool, _ lint: Bool, _ lenient: Bool, _ strict: Bool,
+     return ((!lenient && lint) || strict) && failed > 0 ? .lintFailure : .ok
+ }
+ 
++#if canImport(Dispatch) // inferOptions enumerates files on Dispatch queues
+ func inferOptions(from inputURLs: [URL], options: FileOptions) -> (Int, FormatOptions, [Error]) {
+     var tokens = [Token]()
+     var filesParsed = 0
+@@ -1088,6 +1093,7 @@ func inferOptions(from inputURLs: [URL], options: FileOptions) -> (Int, FormatOp
+     }
+     return (filesParsed, inferFormatOptions(from: tokens), errors)
+ }
++#endif
+ 
+ func computeHash(_ source: String) -> String {
+     var count = 0
+@@ -1146,6 +1152,7 @@ func applyRules(_ source: String, tokens: [Token]? = nil, options: Options, line
+     return tokens
+ }
+ 
++#if canImport(Dispatch) // processInput formats files on Dispatch queues
+ func processInput(_ inputURLs: [URL],
+                   andWriteToOutput outputURL: URL?,
+                   options: Options,
+@@ -1695,6 +1702,7 @@ private func snapshotKey(for inputURL: URL, relativeTo directoryURL: URL) -> Str
+     }
+     return inputComponents.dropFirst(directoryComponents.count).joined(separator: "/")
+ }
++#endif
+ 
+ /// The data format used with `--output-tokens`
+ private struct OutputTokensData: Encodable {
+@@ -1832,3 +1840,27 @@ func parseCodeBlocks(fromMarkdown markdown: String, language: String) throws ->
+ 
+     return codeBlocks
+ }
++
++/// Formats `source` the way `swiftformat stdin <arguments>` formats standard input,
++/// for hosts that cannot run the command-line tool. Added by @scalar/swift-fmt's
++/// build; not part of SwiftFormat.
++///
++/// `arguments` are command-line arguments, parsed by the same `preprocessArguments`
++/// the tool uses, so a name it does not know is the same "Unknown option" error.
++/// Only the arguments that configure formatting are accepted: the options, the
++/// rule lists, the file options and `--config`, which is read relative to
++/// `directory`. Then, as on the tool's stdin path without `--stdin-path`, the
++/// options are built, the rules are applied, and no configuration is discovered
++/// from the file system.
++public func formatSourceLikeStdin(_ source: String, arguments: [String], in directory: String) throws -> String {
++    let logger = Logger(print: print)
++    var args = try preprocessArguments(["swiftformat"] + arguments, ["config"] + optionsArguments, logger: logger)
++    var filterOptions = [(filters: [ConfigFilter], options: [String: String])]()
++    let configURLs = try readMultipleConfigArgs("config", with: &args, filterOptions: &filterOptions,
++                                                in: directory, logger: logger)
++    var options = try Options(args, filterOptions: filterOptions, in: directory, logger: logger)
++    options.configURLs = configURLs.isEmpty ? nil : configURLs
++    let tokens = try applyRules(source, options: options, lineRange: nil,
++                                verbose: false, lint: false, reporter: nil, logger: logger)
++    return sourceCode(for: tokens)
++}
+diff --git a/Sources/SwiftFormat.swift b/Sources/SwiftFormat.swift
+index 9c64e29..f80e5a7 100644
+--- a/Sources/SwiftFormat.swift
++++ b/Sources/SwiftFormat.swift
+@@ -133,6 +133,7 @@ public struct Logger {
+ @available(*, deprecated, message: "Use Logger instead")
+ public typealias LegacyLogger = (String) -> Void
+ 
++#if canImport(Dispatch) // file enumeration runs on Dispatch queues
+ /// Enumerate all Swift files at the specified location and (optionally) calculate an output file URL for each.
+ /// Ignores the file if any of the excluded file URLs is a prefix of the input file URL.
+ ///
+@@ -350,6 +351,7 @@ public func enumerateFiles(withInputURL inputURL: URL, outputURL: URL? = nil,
+     enumerateFiles(withInputURLs: [inputURL], outputURL: outputURL, options: baseOptions,
+                    concurrent: concurrent, logger: logger, skipped: skipped, handler: handler)
+ }
++#endif
+ 
+ func collectFileInfo(inputURL: URL, options: Options, resourceValues: URLResourceValues?) -> FileInfo {
+     let fileHeaderRuleEnabled = options.rules?.contains(FormatRule.fileHeader.name) ?? false
+@@ -369,6 +371,7 @@ func collectFileInfo(inputURL: URL, options: Options, resourceValues: URLResourc
+     )
+ }
+ 
++#if canImport(Dispatch) // configuration discovery walks directories through a DispatchQueue
+ /// Process configuration in all directories in specified path.
+ func gatherOptions(_ options: inout Options, for inputURL: URL, with logger: Logger?) throws {
+     var directory = URL(fileURLWithPath: inputURL.pathComponents[0]).standardized
+@@ -452,6 +455,7 @@ private func parseConfigArguments(in inputURL: URL, options: Options, logger: Lo
+     }
+     return args
+ }
++#endif
+ 
+ /// Line and column offset in source
+ /// Note: line and column indexes start at 1
+@@ -719,35 +723,46 @@ public func applyRules(
+     }
+ 
+     // Recursively apply rules until no changes are detected
+-    let group = DispatchGroup()
+-    let queue = DispatchQueue(label: "swiftformat.formatting", qos: .userInteractive)
+-    let timeout = options.timeout + TimeInterval(originalTokens.count) / 1000
++    #if canImport(Dispatch)
++        let group = DispatchGroup()
++        let queue = DispatchQueue(label: "swiftformat.formatting", qos: .userInteractive)
++        let timeout = options.timeout + TimeInterval(originalTokens.count) / 1000
++    #endif
+     var changes = [Formatter.Change]()
+     var lastChanges = [Formatter.Change]()
+     for iteration in 0 ..< maxIterations {
+         let formatter = Formatter(tokens, options: options,
+                                   trackChanges: trackChanges, range: range,
+                                   logger: logger)
+-        let progress = RuleProgress()
+-        queue.async(group: group) {
+-            for (index, rule) in rules.enumerated() {
+-                progress.index = index
++        #if canImport(Dispatch)
++            let progress = RuleProgress()
++            queue.async(group: group) {
++                for (index, rule) in rules.enumerated() {
++                    progress.index = index
++                    rule.apply(with: formatter)
++                }
++                // Cached declarations retain the formatter. Release them here, on the same queue
++                // the rules ran on, so the formatter is never touched from two threads at once.
++                formatter.clearDerivedCaches()
++            }
++            // Each rule is allowed `timeout` seconds. The wait is re-armed whenever a new rule starts,
++            // so a single dispatch per iteration is enough.
++            var lastIndex = -1
++            while group.wait(timeout: .now() + timeout) == .timedOut {
++                let index = progress.index
++                guard index != lastIndex else {
++                    throw FormatError.writing("\(rules[index].name) rule timed out")
++                }
++                lastIndex = index
++            }
++        #else
++            // WASI has no Dispatch and no second thread to time a rule out from, so the
++            // rules run in place, in the same order, and the --timeout option has no effect.
++            for rule in rules {
+                 rule.apply(with: formatter)
+             }
+-            // Cached declarations retain the formatter. Release them here, on the same queue
+-            // the rules ran on, so the formatter is never touched from two threads at once.
+             formatter.clearDerivedCaches()
+-        }
+-        // Each rule is allowed `timeout` seconds. The wait is re-armed whenever a new rule starts,
+-        // so a single dispatch per iteration is enough.
+-        var lastIndex = -1
+-        while group.wait(timeout: .now() + timeout) == .timedOut {
+-            let index = progress.index
+-            guard index != lastIndex else {
+-                throw FormatError.writing("\(rules[index].name) rule timed out")
+-            }
+-            lastIndex = index
+-        }
++        #endif
+ 
+         // Abort if there are fatal errors
+         if let error = formatter.errors.first, !options.fragment {
+@@ -920,6 +935,7 @@ func stripMarkdown(_ input: String) -> String {
+     return result
+ }
+ 
++#if canImport(Dispatch)
+ /// Index of the rule currently being applied, shared between the formatting queue and the waiting thread.
+ private final class RuleProgress {
+     private let queue = DispatchQueue(label: "swiftformat.ruleprogress")
+@@ -930,3 +946,4 @@ private final class RuleProgress {
+         set { queue.sync { _index = newValue } }
+     }
+ }
++#endif

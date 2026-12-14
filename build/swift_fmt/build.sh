@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Compiles swift-format to the wasm artifact shipped by @scalar/swift-fmt.
+# Compiles SwiftFormat (nicklockwood/SwiftFormat) to the wasm artifact shipped
+# by @scalar/swift-fmt.
 #
 # Requires nothing preinstalled: the Swift toolchain, the Swift SDK for
 # WebAssembly and Binaryen are downloaded into ./toolchain, which is gitignored.
 # Consumers of the package need nothing but Node. Expect ~20 minutes on a cold
-# run, most of it the toolchain download and compiling swift-syntax.
+# run, most of it the toolchain download.
 #
 # The artifact is committed, so this only needs rerunning when the pins below
 # change. Commit the result: the bytes in git are the bytes the tests run
@@ -16,11 +17,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# swift-format's release tags track Swift's own: 604.0.0 is the Swift 6.4 one.
-# The toolchain, the Swift SDK and swift-format all have to agree - from Swift
-# 6.1 the SDK's version must match the toolchain's exactly.
+# SwiftFormat 0.64.7 is the release nishfmt matches, so the two stay on one
+# reference. SwiftFormat has no dependencies and does not track Swift's
+# releases; the toolchain and the Swift SDK have to agree with each other -
+# from Swift 6.1 the SDK's version must match the toolchain's exactly.
 SWIFT_VERSION="${SWIFT_VERSION:-6.4.2}"
-SWIFT_FORMAT_VERSION="${SWIFT_FORMAT_VERSION:-604.0.0}"
+SWIFTFORMAT_VERSION="${SWIFTFORMAT_VERSION:-0.64.7}"
 BINARYEN_VERSION="${BINARYEN_VERSION:-133}"
 
 TOOLCHAIN="$PWD/toolchain"
@@ -67,42 +69,47 @@ if [ ! -x "$BINARYEN_HOME/bin/wasm-opt" ]; then
   curl -fsSL "$url" | tar xz -C "$TOOLCHAIN"
 fi
 
-# swift-format is cloned rather than vendored: it is a SwiftPM package with its
-# own pinned dependencies, and Package.resolved is what makes the build
-# reproducible. Package.swift next to this file points at this directory.
-if [ ! -d "swift-format/.git" ]; then
-  echo "fetching swift-format $SWIFT_FORMAT_VERSION"
-  rm -rf swift-format
-  git clone --depth 1 --branch "$SWIFT_FORMAT_VERSION" \
-    https://github.com/swiftlang/swift-format.git swift-format
+# SwiftFormat is cloned rather than vendored, at the release tag, and
+# Package.swift next to this file points at the clone.
+if [ ! -d "SwiftFormat/.git" ]; then
+  echo "fetching SwiftFormat $SWIFTFORMAT_VERSION"
+  rm -rf SwiftFormat
+  git clone --depth 1 --branch "$SWIFTFORMAT_VERSION" \
+    https://github.com/nicklockwood/SwiftFormat.git SwiftFormat
 else
-  git -C swift-format fetch --depth 1 origin "tag" "$SWIFT_FORMAT_VERSION"
-  git -C swift-format checkout -q "$SWIFT_FORMAT_VERSION"
+  git -C SwiftFormat fetch --depth 1 origin "tag" "$SWIFTFORMAT_VERSION"
+  git -C SwiftFormat checkout -q -f "$SWIFTFORMAT_VERSION"
 fi
+
+# Start from a clean tree so a rerun does not stack the patch on patched source.
+# The patch gates the code that runs on Dispatch queues - file enumeration,
+# configuration discovery, the CLI's stdin and file paths, and the per-rule
+# timeout - behind `canImport(Dispatch)`, which the WASI SDK does not provide,
+# and adds formatSourceLikeStdin, the CLI's stdin path as one function that
+# Sources/swift_fmt/format.swift calls. On WASI the rules run in place rather
+# than on a queue, in the same order; there is no second thread to time one
+# out from, so --timeout has no effect.
+git -C SwiftFormat checkout -q -- .
+git -C SwiftFormat apply "$PWD/swiftformat-wasi.patch"
 
 # The SDK *id*, not the triple. Both installed SDKs - the normal one and the
 # embedded one - declare wasm32-unknown-wasip1, so `--swift-sdk
 # wasm32-unknown-wasip1` is ambiguous and resolves to the embedded SDK, which
-# fails deep inside swift-syntax with "conformance of 'AnyKeyPath' to
-# 'Equatable' is unavailable: unavailable in embedded Swift".
+# has no Foundation and cannot build SwiftFormat.
 #
-# stack-size is not a tuning knob either. The default wasm stack overflows on
-# ordinary Swift: swift-syntax's own UnicodeScalarExtensions.swift is 10KB and
-# chains ~70 `||` operators into one expression, and walking a tree that deep
-# traps with "memory access out of bounds". 16MB clears every file in the
-# corpus this was checked against.
+# stack-size is not a tuning knob either. The default wasm stack is 64KB, and
+# SwiftFormat's rules recurse into nested scopes and expressions, so deeply
+# nested source traps with "memory access out of bounds" long before the
+# native tool would. With 16MB, parentheses nested 5,000 deep still format as
+# they do natively; at 10,000 the wasm traps and the native binary does not.
 #
 # -mexec-model=reactor has to reach clang, not wasm-ld - passing it with
 # -Xlinker gets "invalid target architecture: exec-model=reactor". It makes the
 # module export `_initialize` rather than `_start`, so the host instantiates
 # once and calls `run` per format instead of rebuilding the memory image.
 #
-# -O rather than -Osize: 1,296 files of real Swift format in 27.1s rather than
-# 33.7s, for 60KB more compressed artifact, with byte-identical output against
-# native swift-format. Almost all of a format's time is spent inside
-# swift-syntax and SwiftFormat rather than in the host, so this is the knob that
-# moves it. It also leaves more stack: a chain of `||` operands traps at ~1,500
-# rather than ~1,200.
+# -O rather than -Osize, because almost all of a format's time is spent inside
+# SwiftFormat rather than in the host, so this is the knob that moves it.
 SWIFT_BUILD_FLAGS=(
   --swift-sdk "$SDK_ID"
   -c release
@@ -125,7 +132,7 @@ RAW="$(swift build "${SWIFT_BUILD_FLAGS[@]}" --show-bin-path)/swift_fmt.wasm"
 # far less here than swiftc's does.
 "$BINARYEN_HOME/bin/wasm-opt" -O3 --strip-debug --strip-producers "$RAW" -o swift_fmt.opt.wasm
 
-# Ship it brotli-compressed: 51MB of wasm packs to ~13MB. Quality 11 takes a few
+# Ship it brotli-compressed: 47MB of wasm packs to ~12MB. Quality 11 takes a few
 # minutes here and costs the consumer ~300ms of decompression once per process.
 node -e '
   const fs = require("node:fs"), zlib = require("node:zlib")

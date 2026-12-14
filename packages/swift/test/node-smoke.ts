@@ -17,7 +17,7 @@ import { format, formatSync, init } from '../dist/index.js'
 
 test('formats Swift under plain Node', async () => {
   const out = await format('struct P{var x:Int\nvar y:Int}')
-  assert.equal(out, 'struct P {\n  var x: Int\n  var y: Int\n}\n')
+  assert.equal(out, 'struct P { var x: Int\n    var y: Int\n}\n')
 })
 
 // The synchronous entry point matters most to callers whose seams cannot await -
@@ -25,5 +25,5 @@ test('formats Swift under plain Node', async () => {
 test('formats Swift synchronously under plain Node, after init', async () => {
   await init()
   const out = formatSync('struct P{var x:Int\nvar y:Int}')
-  assert.equal(out, 'struct P {\n  var x: Int\n  var y: Int\n}\n')
+  assert.equal(out, 'struct P { var x: Int\n    var y: Int\n}\n')
 })

@@ -8,8 +8,8 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 /**
  * The module, built by build/swift_fmt/build.sh.
  *
- * It is stored brotli-compressed because 51MB of wasm packs to 13MB, which is
- * the difference between a 51MB and a 13MB install. node:zlib decompresses it
+ * It is stored brotli-compressed because 47MB of wasm packs to 12MB, which is
+ * the difference between a 47MB and a 12MB install. node:zlib decompresses it
  * once per process in ~300ms and adds no dependency.
  *
  * One directory up from this file resolves to the package root whether we are
