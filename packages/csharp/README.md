@@ -116,7 +116,7 @@ await init({ url: '/assets/csharp_fmt', encoding: 'none' })
 
 ## This is the real CSharpier, and the output is exact
 
-This is **actual [CSharpier](https://github.com/belav/csharpier) 1.3.0** —
+This is **actual [CSharpier](https://github.com/belav/csharpier) 1.4.0** —
 Roslyn's own C# parser included — compiled to WebAssembly by the .NET 10
 `browser-wasm` toolchain. It is not a reimplementation, so it does not drift.
 
