@@ -30,7 +30,7 @@ Composer, no native binaries, no postinstall downloads.
 | [`@scalar/java-fmt`](packages/java) | google-java-format | 0.76 MB | ✅ exact | ✅ |
 | [`@scalar/kotlin-fmt`](packages/kotlin) | ktrs | 0.20 MB | ✅ exact by test | ✅ |
 | [`@scalar/csharp-fmt`](packages/csharp) | CSharpier | 4.2 MB | ✅ exact | ✅ |
-| [`@scalar/swift-fmt`](packages/swift) | swift-format | 12.5 MB | ✅ exact | ✅ |
+| [`@scalar/swift-fmt`](packages/swift) | SwiftFormat | 12.2 MB | ✅ exact | ✅ |
 | [`@scalar/php-fmt`](packages/php) | PHP CS Fixer | 0.45 MB | ✅ exact | — |
 | [`@scalar/rust-fmt`](packages/rust) | rustfmt | 1.3 MB | ✅ exact | ✅ |
 
@@ -135,7 +135,7 @@ arrives: fetched rather than read from disk.
 
 **Run it in a worker.** Every one of these compiles multi-megabyte wasm and holds
 tens to hundreds of megabytes of linear memory. On the main thread that is a
-frozen tab, and Swift — 12.5 MB over the wire, 49.4 MB of wasm — is one you want
+frozen tab, and Swift — 12.2 MB over the wire, 47.2 MB of wasm — is one you want
 behind an explicit user action rather than on page load.
 
 ### Where the bytes come from
@@ -238,13 +238,12 @@ its recycling: see the package's [upgrade notes](packages/ruby#upgrading-from-08
 
 ## Java
 
-See [`packages/java`](packages/java). It runs the real google-java-format 1.36.1
+See [`packages/java`](packages/java). It runs the real google-java-format 2.0.0
 - javac's own parser included - compiled to WasmGC by [TeaVM](https://teavm.org),
 so output is byte-identical to the same version on a JVM. A conformance test
-asserts that in both styles, and the build is checked against 658 real Java files
-(Guava's and google-java-format's own sources) in both styles - 1316 comparisons,
-all identical, and identical again to what a second, independent wasm build of
-the same version produces.
+asserts that in both styles, and the build is checked against 669 real Java files
+(Guava's and google-java-format's own sources) in both styles - 1338 comparisons,
+all identical.
 
 `format()` runs the CLI's pipeline rather than just its `Formatter` class -
 format, remove unused imports, sort imports, reflow long strings - because the
@@ -312,7 +311,7 @@ the jar the conformance test compares against.
 
 ## C#
 
-See [`packages/csharp`](packages/csharp). It runs the real CSharpier 1.3.0 -
+See [`packages/csharp`](packages/csharp). It runs the real CSharpier 1.4.0 -
 Roslyn's own parser included - compiled to WebAssembly by the .NET 10
 `browser-wasm` toolchain, so output is byte-identical to the same version on
 .NET. A conformance test asserts that, and the build was checked against 613
@@ -339,36 +338,36 @@ traps under AOT, so the error text is assembled from its parts instead.
 
 ## Swift
 
-See [`packages/swift`](packages/swift). It runs the real swift-format 604.0.0 -
-the release that pairs with Swift 6.4, swift-syntax's parser included - compiled
-by the **official** [Swift SDK for WebAssembly](https://www.swift.org/documentation/articles/wasm-getting-started.html)
+See [`packages/swift`](packages/swift). It runs the real
+[SwiftFormat](https://github.com/nicklockwood/SwiftFormat) 0.64.7, the formatter
+nishfmt matches for Swift, compiled by the **official**
+[Swift SDK for WebAssembly](https://www.swift.org/documentation/articles/wasm-getting-started.html)
 from swift.org rather than the SwiftWasm fork. A conformance test asserts
-byte-identical output against a native `swift-format`, and the build was checked
-against 689 real Swift files (swift-format's own sources and tests, swift-syntax,
-swift-argument-parser and swift-markdown), all of which came out identical.
+byte-identical output against the native `swiftformat` release binary across
+several option sets, and the build was checked against 1,552 real Swift files (SwiftFormat's own sources and tests,
+swift-format, swift-syntax, swift-argument-parser and swift-markdown), all of
+which came out identical.
 
-`format()` wraps the `SwiftFormat` library rather than the CLI, because the CLI
-cannot be compiled at all: its executable target imports Dispatch and the WASI
-SDK ships no libdispatch. That is a small gap - `swift-format format <file>`
-resolves a configuration and then calls exactly the one method the wrapper
-calls. The behaviour that is genuinely missing is `.swift-format` discovery,
-since there is no filesystem to search, so a project's configuration has to be
-read and passed in.
+`format()` runs what `swiftformat stdin` runs: the CLI's own argument parser
+turns the options into SwiftFormat's `Options`, and the CLI's own `applyRules`
+formats the source. What cannot be compiled is the part that needs Dispatch,
+which the WASI SDK does not ship: the file walk, the worker queue and
+`--timeout`. [`build/swift_fmt/swiftformat-wasi.patch`](build/swift_fmt/swiftformat-wasi.patch)
+puts those behind `#if canImport(Dispatch)` and runs the rules in order on the
+calling thread, as the CLI does for one file. Without a filesystem to search,
+`.swiftformat` discovery is the caller's job: pass the file's text as `config`.
 
-It ships as a 12.5 MB `swift_fmt.wasm.br`, built by
+It ships as a 12.2 MB `swift_fmt.wasm.br`, built by
 [`build/swift_fmt/build.sh`](build/swift_fmt/build.sh), which downloads its own
-Swift toolchain and SDK. It is committed, so a fresh clone needs nothing extra;
-`bun run swift:build` rebuilds it. Three times the size of the next largest package,
-almost all of it swift-syntax - `-Osize` and `wasm-opt -Oz` were both tried and
-moved the compressed total by under 60KB, so it is built with `-O` instead, which
-spends about 20% less time formatting.
+Swift toolchain and SDK and clones SwiftFormat at the pinned tag. It is
+committed, so a fresh clone needs nothing extra; `bun run swift:build` rebuilds
+it.
 
 Two caveats worth knowing. The module is a **WASI reactor**: instantiated once,
-then `run` per format, which measured 2.5x faster than a fresh instance each
-time and does not leak - memory plateaus at 75MB and stays
-there. And **the licence is unrestricted**, unlike the Java package: everything
-embedded is Apache-2.0 with the Runtime Library Exception, so a paid product may
-ship a copy.
+then `run` per format, so the runtime boots once per process. And **the licence
+is unrestricted**, unlike the Java package: SwiftFormat is MIT, and the Swift
+runtime and Foundation are Apache-2.0 with the Runtime Library Exception, so a
+paid product may ship a copy.
 
 ## PHP
 
@@ -424,7 +423,7 @@ every format, and killed the runtime after ~100 of them.
 ## Rust
 
 See [`packages/rust`](packages/rust). It runs the real rustfmt — the build that
-ships with stable Rust 1.99.1, rustc's own parser included — compiled to
+ships with stable Rust 1.100.1, rustc's own parser included — compiled to
 `wasm32-wasip1`, so output is byte-identical to the same version natively. A
 conformance test asserts that across functions, traits, generics, lifetimes,
 macros, async and unicode under four configurations, and the build was checked

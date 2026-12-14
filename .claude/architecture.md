@@ -216,15 +216,20 @@ The instance does not leak, so nothing is recycled.
 
 Reference: **google-java-format**. Status: exact.
 
-Runs actual google-java-format 1.36.1, javac's own parser included, compiled to
+Runs actual google-java-format 2.0.0, javac's own parser included, compiled to
 WasmGC by **TeaVM**. `format()` is async because the first call decompresses and
 compiles the module; the module is cached, so later calls are milliseconds.
 
 **There are two build pipelines, and the shipped artifact is the TeaVM one.**
 `build/java_fmt/build.sh` (GraalVM Web Image) came first and still works;
 `build/java_fmt_teavm/build.sh` replaced it as the source of the published
-bytes. Both are exact — they produce byte-identical output to the native CLI on
-a 658-file corpus, and to each other — so the difference is entirely licensing.
+bytes. Both are exact — each produces byte-identical output on a 669-file
+corpus to the native CLI running on the JDK whose javac it embeds: JDK 21 for
+TeaVM, GraalVM's JDK 25 for Web Image. They differ from each other only where
+those two javacs do. From JDK 23 javac reads `///` comments as Markdown doc
+comments, and google-java-format 2.0.0 formats them as such (30 of the 1338
+comparisons, all files with `///` comments). Otherwise the difference is
+licensing.
 The Web Image artifact embeds Oracle code under the GFTC, which permits
 redistribution only where no fee is charged for the artifact or for anything
 bundling it; the TeaVM artifact's only non-permissive component is javac's
@@ -245,7 +250,7 @@ each one is reviewable and can be dropped as it lands upstream.
 proves it.** Each reflects into javac to cope with a JDK version difference, and
 each has one answer on the pinned JDK 21. Before any wasm is built, the same
 corpus is formatted on a plain JVM by the stock jar and by the patched one:
-658/658 identical. That is what lets the exactness claim survive the patches —
+669/669 identical. That is what lets the exactness claim survive the patches —
 the conformance test then compares the wasm against the *stock* jar, never the
 patched one.
 
@@ -409,37 +414,41 @@ packed by hand in `build/csharp_fmt/build.sh`.
 
 ### `@scalar/swift-fmt` (`packages/swift`)
 
-Reference: **swift-format**. Status: exact.
+Reference: **SwiftFormat** (nicklockwood/SwiftFormat). Status: exact.
 
-Runs actual swift-format 604.0.0 — the release that pairs with Swift 6.4 — with
-swift-syntax's real parser, compiled by the official Swift SDK for WebAssembly
-from swift.org. Not the SwiftWasm fork, and not a reimplementation.
+Runs actual SwiftFormat 0.64.7, the formatter nishfmt matches for Swift,
+compiled by the official Swift SDK for WebAssembly from swift.org. Not the
+SwiftWasm fork, and not a reimplementation. Until 0.4 this package was Apple's
+swift-format; it moved so both repos format Swift with the same tool.
 
 `format()` is async because the first call decompresses and boots the module;
-the module is cached, so later calls are ~30ms.
+the module is cached, so later calls take a few milliseconds for a short file.
 
-**The CLI cannot be compiled; the library can.** swift-format's executable
-target imports Dispatch and the WASI SDK ships no libdispatch, so
-`build/swift_fmt/Sources/swift_fmt/format.swift` wraps the `SwiftFormat`
-library instead. That is a small gap: `swift-format format <file>` resolves a
-configuration and then calls exactly one method,
-`SwiftFormatter.format(source:assumingFileURL:selection:to:)`, with no further
-pipeline steps — unlike google-java-format, whose CLI runs three more passes.
-The only behaviour left out is `.swift-format` discovery, because there is no
-filesystem to search; the host passes the resolved configuration in.
+**The CLI is compiled, with Dispatch gated out.** SwiftFormat's file walk,
+worker queue, config cache and `--timeout` run on Dispatch, and the WASI SDK
+ships no libdispatch. `build/swift_fmt/swiftformat-wasi.patch` puts each of
+those behind `#if canImport(Dispatch)` and, in `applyRules`, runs the rules in
+order on the calling thread, which is what the CLI does for one file minus the
+timeout. It also adds `formatSourceLikeStdin`, which runs the CLI's own
+`preprocessArguments`, `--config` reader, `Options(...)` and `applyRules`, the
+steps `swiftformat stdin <options>` takes. `build.sh` applies the patch to a
+clean checkout of the tag, and the patch is `git diff` of that checkout, so
+regenerating it is one command.
 
-**Configuration crosses as JSON and is decoded by the real `Configuration`
-type,** whose `init(from:)` is `decodeIfPresent ?? default` throughout. So
-absent keys take swift-format's own defaults and this repo holds no second copy
-of them.
+**Options cross as command-line arguments,** parsed by that same CLI parser.
+The typed `FormatOptions` fields are spelled as flags by `toArguments`, so an
+unknown or malformed option fails with the CLI's own message and this repo
+holds no copy of SwiftFormat's defaults. A `config` string is written as
+`/work/.swiftformat` and passed as `--config`. The one behaviour left out is
+discovering `.swiftformat` and `.swift-version` files above a path; standard
+input without `--stdin-path` does not search either, and that is the
+invocation the conformance test compares against.
 
 **The module is a WASI reactor, and it does not leak.** It is instantiated once
-and `run` is called per format: 2.5x faster than a fresh instance per call
-(31ms vs 79ms per file over 442 files), byte-identical output either way, and
-linear memory that goes 54MB at boot to 75MB after a hundred files and then
-stays there through 7.2MB of cumulative input. Nothing like the Ruby VM's leak,
-so there is no recycling to do — except after a trap, which leaves the Swift
-runtime mid-call and so drops the cached instance.
+and `run` is called per format. Linear memory is 53MB after boot and 61MB after
+all 1,552 corpus files (15.7MB of source), so there is no recycling to do,
+except after a trap, which leaves the Swift runtime mid-call and so drops the
+cached instance.
 
 **Nothing may go in `main.swift`.** Under `-mexec-model=reactor` `main` is never
 called, so top-level code never runs and file-scope declarations in that file
@@ -447,26 +456,24 @@ are never initialised. They do not error: integer constants read as 0 and
 strings read as empty, so every status code the wrapper returned came back as
 "success" while no output was ever written. The implementation lives in
 `format.swift`, where globals initialise lazily on first access like any other
-Swift global.
+Swift global. The wrapper target builds in Swift 5 language mode, because it
+assigns the CLI's mutable static `CLI.print` hook.
 
 **Two build flags are load-bearing.** `-z stack-size=16777216`, because the
-default wasm stack overflows on ordinary Swift — swift-syntax's own
-`UnicodeScalarExtensions.swift` is 10KB and chains ~70 `||` operators into one
-expression, and walking a tree that deep traps with `memory access out of
-bounds`. And the SDK must be named by **id** (`swift-6.4.2-RELEASE_wasm`), not
-by triple: the normal and embedded SDKs both declare `wasm32-unknown-wasip1`,
-and the ambiguity resolves to the embedded one, which fails deep inside
-swift-syntax with "unavailable in embedded Swift".
+default 64KB wasm stack traps with `memory access out of bounds` on nested
+source long before the native tool would; with 16MB, parentheses nested
+5,000 deep format as they do natively, and 10,000 trap. And the SDK must be named by **id**
+(`swift-6.4.2-RELEASE_wasm`), not by triple: the normal and embedded SDKs both
+declare `wasm32-unknown-wasip1`, and the ambiguity resolves to the embedded
+one, which has no Foundation.
 
-**It is 13MB, and that is mostly swift-syntax.** Three times the other
-packages. `-Osize` and `wasm-opt -Oz` were both tried and neither moved the
-compressed size by more than 60KB, so the build optimises for speed instead:
-`-O` and `wasm-opt -O3` spend about 20% less time formatting than `-Osize` did,
-for 60KB more.
+**It is 12MB, the largest artifact in the repo.** 47MB of wasm, built with
+`-O` and `wasm-opt -O3` because almost all of a format's time is spent inside
+SwiftFormat.
 
-**Licensing is unrestricted,** unlike the Java package: swift-format, the Swift
-standard library and Foundation are all Apache-2.0 with the Runtime Library
-Exception, so a paid product may ship a copy.
+**Licensing is unrestricted,** unlike the Java package: SwiftFormat is MIT, and
+the Swift standard library and Foundation are Apache-2.0 with the Runtime
+Library Exception, so a paid product may ship a copy.
 
 ### `@scalar/php-fmt` (`packages/php`)
 
