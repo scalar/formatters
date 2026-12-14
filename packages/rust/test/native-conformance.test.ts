@@ -43,7 +43,7 @@ const pinnedCommit = (): string => {
 
 const RUSTFMT = process.env['RUSTFMT'] ?? 'rustfmt'
 
-/** `rustfmt 1.10.0-stable (58cf8f9c35 2026-10-13)` -> `58cf8f9c35`, or undefined. */
+/** `rustfmt 1.11.0-stable (20ddd01716 2026-11-25)` -> `20ddd01716`, or undefined. */
 const nativeCommit = (): { version: string; commit: string } | undefined => {
   try {
     const version = execFileSync(RUSTFMT, ['--version'], { encoding: 'utf8' }).trim()

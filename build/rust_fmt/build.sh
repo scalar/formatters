@@ -23,8 +23,8 @@ cd "$(dirname "$0")"
 # +<version> -vV` prints it - because the rustc_private crates are built from
 # that source and loaded by that compiler.
 RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-$(sed -n 's/^channel = "\(.*\)"$/\1/p' ../../rust-toolchain.toml)}"
-RUST_COMMIT="${RUST_COMMIT:-58cf8f9c35b355199727627d07ae34a4e2846d67}"
-RUST_VERSION="${RUST_VERSION:-1.99.1}"
+RUST_COMMIT="${RUST_COMMIT:-20ddd01716a87c0fcf06ae4752d85a4abc15bcdf}"
+RUST_VERSION="${RUST_VERSION:-1.100.1}"
 
 TARGET="wasm32-wasip1"
 CHECKOUT="$PWD/rust"

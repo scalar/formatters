@@ -19,7 +19,11 @@ cd "$(dirname "$0")"
 # the Layout/Multiline*Indentation cops treating a `case/in` guard as a keyword
 # condition; its tree is identical to the fork commit this build pinned before.
 RBCOP_COMMIT="${RBCOP_COMMIT:-8428f9af7b2bac706a3f87c508427ccf977ca485}"
-WASI_SDK_VERSION="${WASI_SDK_VERSION:-25}"
+# The wasi-sdk whose libc the module links. Keep it at the one the pinned Rust
+# release names in its notes ("WASI SDK version was bumped..."), because std is
+# built against that libc: Rust 1.100 with wasi-sdk 25's libc hangs in
+# pthread_key_delete the first time a thread-local with a destructor is used.
+WASI_SDK_VERSION="${WASI_SDK_VERSION:-34}"
 
 TARGET="wasm32-wasip1"
 CHECKOUT="$PWD/rbcop"
