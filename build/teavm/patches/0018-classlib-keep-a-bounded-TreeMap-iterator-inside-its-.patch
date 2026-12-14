@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 14 Dec 2026 21:15:40 +0000
+Subject: [PATCH] classlib: keep a bounded TreeMap iterator inside its bound
+ after remove()
+
+---
+ .../teavm/classlib/java/util/TTreeMap.java    |  1 +
+ .../teavm/classlib/java/util/TreeMapTest.java | 27 +++++++++++++++++++
+ 2 files changed, 28 insertions(+)
+
+diff --git a/classlib/src/main/java/org/teavm/classlib/java/util/TTreeMap.java b/classlib/src/main/java/org/teavm/classlib/java/util/TTreeMap.java
+index e5a703459..c9199c4fd 100644
+--- a/classlib/src/main/java/org/teavm/classlib/java/util/TTreeMap.java
++++ b/classlib/src/main/java/org/teavm/classlib/java/util/TTreeMap.java
+@@ -779,6 +779,7 @@ public class TTreeMap<K, V> extends TAbstractMap<K, V> implements TCloneable, TS
+             depth = newPath.length;
+             modCount = ++owner.modCount;
+             last = null;
++            checkFinished();
+         }
+     }
+ 
+diff --git a/tests/src/test/java/org/teavm/classlib/java/util/TreeMapTest.java b/tests/src/test/java/org/teavm/classlib/java/util/TreeMapTest.java
+index e6f6738b6..716f26a29 100644
+--- a/tests/src/test/java/org/teavm/classlib/java/util/TreeMapTest.java
++++ b/tests/src/test/java/org/teavm/classlib/java/util/TreeMapTest.java
+@@ -849,4 +849,31 @@ public class TreeMapTest {
+             // ok
+         }
+     }
++
++    @Test
++    public void subMapClearKeepsEntriesOutsideTheRange() {
++        TreeMap<Integer, String> map = new TreeMap<>();
++        for (int i = 0; i < 10; i++) {
++            map.put(i, "v" + i);
++        }
++        map.subMap(3, 6).clear();
++        assertEquals(List.of(0, 1, 2, 6, 7, 8, 9), List.copyOf(map.keySet()));
++        map.headMap(2).clear();
++        assertEquals(List.of(2, 6, 7, 8, 9), List.copyOf(map.keySet()));
++        map.descendingMap().subMap(8, true, 6, true).clear();
++        assertEquals(List.of(2, 9), List.copyOf(map.keySet()));
++    }
++
++    @Test
++    public void subMapIteratorRemoveStopsAtTheUpperBound() {
++        TreeMap<Integer, String> map = new TreeMap<>();
++        for (int i = 0; i < 5; i++) {
++            map.put(i, "v" + i);
++        }
++        Iterator<Integer> it = map.subMap(1, 2).keySet().iterator();
++        assertEquals(1, it.next());
++        it.remove();
++        assertFalse(it.hasNext());
++        assertEquals(List.of(0, 2, 3, 4), List.copyOf(map.keySet()));
++    }
+ }

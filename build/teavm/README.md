@@ -130,6 +130,7 @@ shows the patch does nothing for that formatter.
 | 0008 `ClassInitElimination` | passes, module differs | passes, module differs |
 | 0009 system properties | 1 of 658 fails (NPE) | all 589 fail |
 | 0010-0017 class-library members | byte-identical | does not compile |
+| 0018 `TreeMap` bounded iterator `remove()` | 43 of 669 fail (google-java-format 2.0.0 strips the semicolons in an enum with members) | not measured: added after Kotlin moved to ktrs |
 
 The corpora are valid source only, so "passes" says nothing about the error
 paths; the package tests cover those. Java passing without 0003 is the example:

@@ -167,7 +167,7 @@ describe('native-conformance', () => {
     }
   })
 
-  // google-java-format 1.36.1 is not idempotent in aosp style on a reflowed
+  // google-java-format 2.0.0 is not idempotent in aosp style on a reflowed
   // string literal: `StringWrapper` writes the `+` continuation at a hardcoded
   // four columns, and the next run re-indents it to the eight aosp actually
   // uses. So the tool's first output is not a fixed point of the tool.

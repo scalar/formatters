@@ -8,15 +8,15 @@
 # 2. That the wasm build matches the tool: the same corpus is formatted through
 #    the module and compared with what the *stock* CLI wrote, in both styles.
 #
-# The corpus is Guava 33.5.0's sources plus google-java-format's own - 658 files
+# The corpus is Guava 33.6.0's sources plus google-java-format's own - 669 files
 # of real, varied Java. Run after build.sh; it reuses that toolchain directory.
 #
 # Needs a JDK 21 and a Node 24.15+ (see packages/java/README.md for why 24.15).
 set -euo pipefail
 cd "$(dirname "$0")"
 
-GJF_VERSION="${GJF_VERSION:-1.36.1}"
-GUAVA_VERSION="${GUAVA_VERSION:-33.5.0-jre}"
+GJF_VERSION="${GJF_VERSION:-2.0.0}"
+GUAVA_VERSION="${GUAVA_VERSION:-33.6.0-jre}"
 
 TOOLCHAIN="$PWD/toolchain"
 CORPUS="$TOOLCHAIN/corpus"

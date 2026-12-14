@@ -15,12 +15,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-GJF_VERSION="${GJF_VERSION:-1.36.1}"
+GJF_VERSION="${GJF_VERSION:-2.0.0}"
 GRAALVM_VERSION="${GRAALVM_VERSION:-25.0.4}"
 BINARYEN_VERSION="${BINARYEN_VERSION:-123}"
 
 TOOLCHAIN="$PWD/toolchain"
-OUT_DIR="../../packages/java"
+OUT_DIR="${OUT_DIR:-../../packages/java}"
 mkdir -p "$TOOLCHAIN"
 
 case "$(uname -s)" in
@@ -89,7 +89,8 @@ rm -rf classes
   --add-modules org.graalvm.webimage.api \
   -cp "$JAR" \
   -d classes \
-  JavaFmt.java
+  JavaFmt.java \
+  ../java_fmt_teavm/src/main/java/com/google/googlejavaformat/java/CliFormat.java
 
 "$GRAALVM_HOME/bin/native-image" --tool:svm-wasm \
   -cp "classes:$JAR" \
@@ -148,4 +149,4 @@ cp java_fmt.js "$OUT_DIR/java_fmt.cjs"
 
 rm -rf classes java_fmt.js java_fmt.js.wasm java_fmt.js.wat java_fmt.opt.wasm
 
-echo "built $(du -h "$OUT_DIR/java_fmt.wasm.br" | cut -f1) -> packages/java/java_fmt.wasm.br"
+echo "built $(du -h "$OUT_DIR/java_fmt.wasm.br" | cut -f1) -> $OUT_DIR/java_fmt.wasm.br"

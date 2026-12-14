@@ -2,7 +2,7 @@
 
 | File | Applied to | Applied by |
 |---|---|---|
-| `google-java-format.patch` | the `-sources` jar of google-java-format 1.36.1 | `../build.sh` |
+| `google-java-format.patch` | the `-sources` jar of google-java-format 2.0.0 | `../build.sh` |
 
 It is a diff against a pinned upstream release, so the change stays reviewable
 and can be dropped the moment it lands upstream.

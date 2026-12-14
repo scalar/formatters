@@ -1,24 +1,16 @@
 diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/JavaInput.java gjf-src/com/google/googlejavaformat/java/JavaInput.java
---- gjf-src-pristine/com/google/googlejavaformat/java/JavaInput.java	2026-08-06 21:25:30.861575348 +0000
-+++ gjf-src/com/google/googlejavaformat/java/JavaInput.java	2026-08-06 21:26:38.252925556 +0000
+--- gjf-src-pristine/com/google/googlejavaformat/java/JavaInput.java	2026-12-14 20:42:44.780691954 +0000
++++ gjf-src/com/google/googlejavaformat/java/JavaInput.java	2026-12-14 20:42:59.655725421 +0000
 @@ -42,8 +42,6 @@
+ import com.sun.tools.javac.util.Log;
  import com.sun.tools.javac.util.Log.DeferredDiagnosticHandler;
  import com.sun.tools.javac.util.Options;
- import java.io.IOException;
 -import java.lang.reflect.Constructor;
 -import java.lang.reflect.Method;
  import java.net.URI;
  import java.util.ArrayList;
  import java.util.Collection;
-@@ -56,7 +54,6 @@
- import javax.tools.JavaFileObject;
- import javax.tools.JavaFileObject.Kind;
- import javax.tools.SimpleJavaFileObject;
--import org.jspecify.annotations.Nullable;
- 
- /** {@code JavaInput} extends {@link Input} to represent a Java input document. */
- final class JavaInput extends Input {
-@@ -370,16 +367,13 @@
+@@ -346,18 +344,13 @@
              return text;
            }
          });
@@ -31,6 +23,8 @@ diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/JavaInput.java gjf-s
      ImmutableList<RawTok> rawToks = JavacTokens.getTokens(text, context, stopTokens);
 -    Collection<JCDiagnostic> ds;
 -    try {
+-      // GET_DIAGNOSTICS is DeferredDiagnosticHandler#getDiagnostics, which returns a
+-      // Collection<JCDiagnostic> on all supported JDK versions
 -      @SuppressWarnings("unchecked")
 -      var extraLocalForSuppression = (Collection<JCDiagnostic>) GET_DIAGNOSTICS.invoke(diagnostics);
 -      ds = extraLocalForSuppression;
@@ -41,7 +35,7 @@ diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/JavaInput.java gjf-s
      if (ds.stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR)) {
        return ImmutableList.of(new Tok(0, "", "", 0, 0, true, null)); // EOF
      }
-@@ -487,39 +481,6 @@
+@@ -465,39 +458,6 @@
      return ImmutableList.copyOf(toks);
    }
  
@@ -82,9 +76,9 @@ diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/JavaInput.java gjf-s
      Integer last = Iterators.getLast(Newlines.lineOffsetIterator(originalTokText));
      if (last > 0) {
 diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/JavaInputAstVisitor.java gjf-src/com/google/googlejavaformat/java/JavaInputAstVisitor.java
---- gjf-src-pristine/com/google/googlejavaformat/java/JavaInputAstVisitor.java	2026-08-06 21:25:30.861799639 +0000
-+++ gjf-src/com/google/googlejavaformat/java/JavaInputAstVisitor.java	2026-08-06 21:27:04.084753074 +0000
-@@ -1224,25 +1224,11 @@
+--- gjf-src-pristine/com/google/googlejavaformat/java/JavaInputAstVisitor.java	2026-12-14 20:42:44.780806010 +0000
++++ gjf-src/com/google/googlejavaformat/java/JavaInputAstVisitor.java	2026-12-14 20:42:44.792986346 +0000
+@@ -1234,25 +1234,11 @@
      return null;
    }
  
@@ -115,9 +109,9 @@ diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/JavaInputAstVisitor.
  
    private void checkForTypeAnnotation(ImportTree node) {
 diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/JavacTokens.java gjf-src/com/google/googlejavaformat/java/JavacTokens.java
---- gjf-src-pristine/com/google/googlejavaformat/java/JavacTokens.java	2026-08-06 21:25:30.861488642 +0000
-+++ gjf-src/com/google/googlejavaformat/java/JavacTokens.java	2026-08-06 21:26:50.540753384 +0000
-@@ -129,21 +129,11 @@
+--- gjf-src-pristine/com/google/googlejavaformat/java/JavacTokens.java	2026-12-14 20:42:44.780558840 +0000
++++ gjf-src/com/google/googlejavaformat/java/JavacTokens.java	2026-12-14 20:42:44.793253574 +0000
+@@ -127,21 +127,11 @@
      }
  
      private char[] getRawCharactersReflectively(int beginIndex, int endIndex) {
@@ -145,42 +139,9 @@ diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/JavacTokens.java gjf
    }
  
 diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/RemoveUnusedImports.java gjf-src/com/google/googlejavaformat/java/RemoveUnusedImports.java
---- gjf-src-pristine/com/google/googlejavaformat/java/RemoveUnusedImports.java	2026-08-06 21:25:30.861557084 +0000
-+++ gjf-src/com/google/googlejavaformat/java/RemoveUnusedImports.java	2026-08-06 21:27:17.504752767 +0000
-@@ -108,29 +108,14 @@
- 
-     // TODO(cushon): remove this override when pattern matching in switch is no longer a preview
-     // feature, and TreePathScanner visits CaseTree#getLabels instead of CaseTree#getExpressions
--    @SuppressWarnings("unchecked") // reflection
-     @Override
-     public Void visitCase(CaseTree tree, Void unused) {
--      if (CASE_TREE_GET_LABELS != null) {
--        try {
--          scan((List<? extends Tree>) CASE_TREE_GET_LABELS.invoke(tree), null);
--        } catch (ReflectiveOperationException e) {
--          throw new LinkageError(e.getMessage(), e);
--        }
--      }
-+      // Upstream probes for CaseTree.getLabels, absent before JDK 21. The JDK
-+      // is pinned at 21, where it is present and this is the direct call.
-+      scan(tree.getLabels(), null);
-       return super.visitCase(tree, null);
-     }
- 
--    private static final Method CASE_TREE_GET_LABELS = caseTreeGetLabels();
--
--    private static Method caseTreeGetLabels() {
--      try {
--        return CaseTree.class.getMethod("getLabels");
--      } catch (NoSuchMethodException e) {
--        return null;
--      }
--    }
--
-     @Override
-     public Void scan(Tree tree, Void unused) {
-       if (tree == null) {
-@@ -286,45 +271,19 @@
+--- gjf-src-pristine/com/google/googlejavaformat/java/RemoveUnusedImports.java	2026-12-14 20:42:44.780537216 +0000
++++ gjf-src/com/google/googlejavaformat/java/RemoveUnusedImports.java	2026-12-14 20:42:44.793406160 +0000
+@@ -258,45 +258,19 @@
      return true;
    }
  
@@ -233,10 +194,10 @@ diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/RemoveUnusedImports.
 +    return false;
    }
  
-   /** Applies the replacements to the given source, and re-format any edited javadoc. */
+   /// Applies the replacements to the given source.
 diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/Trees.java gjf-src/com/google/googlejavaformat/java/Trees.java
---- gjf-src-pristine/com/google/googlejavaformat/java/Trees.java	2026-08-06 21:25:30.861758651 +0000
-+++ gjf-src/com/google/googlejavaformat/java/Trees.java	2026-08-06 21:25:59.492754551 +0000
+--- gjf-src-pristine/com/google/googlejavaformat/java/Trees.java	2026-12-14 20:42:44.780627055 +0000
++++ gjf-src/com/google/googlejavaformat/java/Trees.java	2026-12-14 20:42:44.793532100 +0000
 @@ -39,10 +39,6 @@
  import com.sun.tools.javac.util.Options;
  import java.io.IOError;
@@ -250,7 +211,7 @@ diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/Trees.java gjf-src/c
  import javax.lang.model.element.Name;
 @@ -72,12 +68,11 @@
  
-   /** Returns the source end position of the node. */
+   /// Returns the source end position of the node.
    static int getEndPosition(Tree tree, CompilationUnitTree unit) {
 -    try {
 -      return (int) GET_END_POS_HANDLE.invokeExact((JCTree) tree, (JCCompilationUnit) unit);
@@ -265,7 +226,7 @@ diff -ruN gjf-src-pristine/com/google/googlejavaformat/java/Trees.java gjf-src/c
 +    return ((JCTree) tree).getEndPosition(((JCCompilationUnit) unit).endPositions);
    }
  
-   /** Returns the source text for the node. */
+   /// Returns the source text for the node.
 @@ -187,11 +182,7 @@
        boolean keepDocComments,
        boolean keepEndPos,

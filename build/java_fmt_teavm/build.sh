@@ -20,7 +20,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-GJF_VERSION="${GJF_VERSION:-1.36.1}"
+GJF_VERSION="${GJF_VERSION:-2.0.0}"
 
 # Upstream TeaVM at a pinned commit plus the patches and shims in ../teavm.
 # See ../teavm/README.md.
@@ -30,7 +30,7 @@ TOOLCHAIN="$PWD/toolchain"
 OUT_DIR="../../packages/java"
 mkdir -p "$TOOLCHAIN"
 
-# JDK 21 exactly: google-java-format 1.36.1 parses with javac's own internals,
+# JDK 21 exactly: google-java-format 2.0.0 parses with javac's own internals,
 # and this build replaces its cross-version reflective probes with the calls
 # that resolve on 21 (see patches/google-java-format.patch).
 JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
