@@ -98,8 +98,9 @@ jobs:
           ruby-version: '4.0'
 
       # The RuboCop pass is rbcop, a reimplementation, so the real RuboCop is the oracle it is held
-      # to. build/rbcop_fmt/Gemfile pins the four gems rbcop's own parity gates ran against; each
-      # one is load-bearing (see the comment there), and the test reads the same pins.
+      # to. build/rbcop_fmt/Gemfile pins the RuboCop whose Layout cops rbcop is patched to and the
+      # three gems rbcop's own parity gates ran against; each one is load-bearing (see the comment
+      # there), and the test reads the same pins.
       - name: Install the RuboCop that rbcop is held to
         run: |
           for gem in rubocop rubocop-ast parser prism; do
@@ -146,7 +147,7 @@ jobs:
       matrix:
         node-version:
           - 24.15.0
-          - 26.7.0
+          - 26.15.0
 
     steps:
       - name: Checkout

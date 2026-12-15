@@ -145,3 +145,27 @@ default file system. Test added to `FileTest`.
 splits into array batches, which TeaVM has no parallel streams to use. `SIZED`
 implies `SUBSIZED`, as in the JDK. Tests added to `SpliteratorsTest`; none of them
 asserts what `trySplit` returns, since that is implementation-specific.
+
+---
+
+## 9. PR: `classlib: keep a bounded TreeMap iterator inside its bound after remove()`
+
+`map.subMap(3, 6).clear()` on a `TreeMap` of `0..9` leaves `[0, 1, 2]`; the JDK
+leaves `[0, 1, 2, 6, 7, 8, 9]`.
+
+`MapView.clear()` removes through the entry set's iterator. `EntryIterator.remove()`
+rebuilds its path with `pathToNext`, which knows nothing of the view's bound, and
+does not call `checkFinished()` again, so after the last entry inside the bound
+`hasNext()` keeps answering `true` and the iterator walks on to the end of the
+map. The fix calls `checkFinished()` at the end of `remove()`. Tests added to
+`TreeMapTest`, one for `clear()` on ascending, head and descending views and one
+for `Iterator.remove()` directly.
+
+Fails without the fix, on JS and Wasm GC, on the series at `UPSTREAM_REF`
+(C not run): `expected: <[0, 1, 2, 6, 7, 8, 9]> but was: <[0, 1, 2]>` and
+`expected: <false> but was: <true>`. Re-run on upstream alone before sending.
+
+Found through Guava's `TreeRangeSet.add`, which coalesces with
+`rangesByLowerBound.subMap(lb, ub).clear()` and so dropped every range above the
+one it merged.
+

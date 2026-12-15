@@ -10,10 +10,10 @@ it.
 
 | Component | Version | License | Text |
 |---|---|---|---|
-| google-java-format | 1.36.1 | Apache-2.0 | `apache-2.0-LICENSE` |
-| Guava | bundled with the above | Apache-2.0 | `apache-2.0-LICENSE` |
-| Checker Framework qualifiers | bundled with the above | MIT | `checker-qual-LICENSE` |
-| commonmark-java (`commonmark`, `commonmark-ext-gfm-tables`) | 0.28.0, bundled with the above | BSD-2-Clause | `commonmark-LICENSE` |
+| google-java-format | 2.0.0 | Apache-2.0 | `apache-2.0-LICENSE` |
+| Guava | 33.6.0, bundled with the above | Apache-2.0 | `apache-2.0-LICENSE` |
+| JSpecify annotations | bundled with the above | Apache-2.0 | `apache-2.0-LICENSE` |
+| commonmark-java (`commonmark`, `commonmark-ext-gfm-tables`) | 0.29.0, bundled with the above | BSD-2-Clause | `commonmark-LICENSE` |
 | JSpecify, Error Prone and J2ObjC annotations | bundled with the above | Apache-2.0 | `apache-2.0-LICENSE` |
 | TeaVM class library and runtime | master + patches, see `build/teavm/UPSTREAM_REF` | Apache-2.0 | `apache-2.0-LICENSE`, `teavm-NOTICE` |
 | `java.*` shims for TeaVM (`build/teavm/shims`) | this repository | Apache-2.0 | `apache-2.0-LICENSE` |
@@ -77,7 +77,7 @@ What that permits, concretely:
 Both Apache-2.0 and the GPL ask that modified files be marked. Neither
 google-java-format nor TeaVM is shipped unmodified here:
 
-- **google-java-format 1.36.1** — six reflective JDK-version probes replaced
+- **google-java-format 2.0.0** — six reflective JDK-version probes replaced
   with the call each resolves to on JDK 21, in `Trees`, `JavaInput` (two),
   `JavacTokens`, `JavaInputAstVisitor` and `RemoveUnusedImports`. The diff is
   `build/java_fmt_teavm/patches/google-java-format.patch`, and the package

@@ -2,24 +2,30 @@
 # Compiles rbcop's Layout autocorrect pass to the wasm artifact @scalar/ruby-fmt
 # ships - the package's one artifact, and the whole of what it runs.
 #
-# rbcop is RuboCop 1.92.2 reimplemented in Rust on Prism. The package is
+# rbcop is RuboCop reimplemented in Rust on Prism: 1.92.2 upstream, 1.92.3's
+# Layout cops with the patch below. The package is
 # `rubocop --autocorrect --only Layout` through it and nothing else. See
 # SPIKE.md beside this file for how the build is shaped and what was measured.
 #
 # Requires rustup, curl, git, node and python3. The repo's Rust toolchain, the
 # wasm target and wasi-sdk are fetched here; rbcop is cloned into ./rbcop, which
 # is gitignored. Expect ~3 minutes cold. The artifact is committed, so this
-# only needs rerunning when a pin below, the patch or entry/ changes. Commit the
+# only needs rerunning when a pin below, a patch or entry/ changes. Commit the
 # result: the bytes in git are the bytes the tests run against.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 # rbcop is not on crates.io, so it is pinned by commit. It targets RuboCop
-# 1.92.2 byte for byte. The commit is upstream's merge of #718, which stopped
-# the Layout/Multiline*Indentation cops treating a `case/in` guard as a keyword
+# 1.92.2 byte for byte, and rbcop-rubocop-1.92.3.patch takes its Layout cops to
+# 1.92.3. The commit is upstream's merge of #718, which stopped the
+# Layout/Multiline*Indentation cops treating a `case/in` guard as a keyword
 # condition; its tree is identical to the fork commit this build pinned before.
 RBCOP_COMMIT="${RBCOP_COMMIT:-8428f9af7b2bac706a3f87c508427ccf977ca485}"
-WASI_SDK_VERSION="${WASI_SDK_VERSION:-25}"
+# The wasi-sdk whose libc the module links. Keep it at the one the pinned Rust
+# release names in its notes ("WASI SDK version was bumped..."), because std is
+# built against that libc: Rust 1.100 with wasi-sdk 25's libc hangs in
+# pthread_key_delete the first time a thread-local with a destructor is used.
+WASI_SDK_VERSION="${WASI_SDK_VERSION:-34}"
 
 TARGET="wasm32-wasip1"
 CHECKOUT="$PWD/rbcop"
@@ -66,12 +72,21 @@ echo "==> patching rbcop"
 # Gates rbcop's unix-only file plumbing (descriptor-relative writes, inode
 # identity, terminal size, execute bits) behind cfg(unix), and rubydex's 64-bit
 # struct-size assertions behind target_pointer_width = "64". None of it is on
-# the path a single-file Layout pass takes. It also carries two fixes to rbcop's
-# behaviour, each pinned by a sample in packages/ruby's conformance test:
-# Layout/MultilineOperationIndentation re-indenting the operand of `/re/ =~ x`,
-# and Layout/EmptyLineAfterGuardClause skipping `break if a; b` inside a
-# `begin ... end`. See SPIKE.md.
+# the path a single-file Layout pass takes. It also carries one fix to rbcop's
+# behaviour, pinned by a sample in packages/ruby's conformance test:
+# Layout/MultilineOperationIndentation re-indenting the operand of `/re/ =~ x`.
+# See SPIKE.md.
 git -C "$CHECKOUT" apply "$PWD/rbcop-wasm.patch"
+# Moves rbcop's Layout cops from RuboCop 1.92.2 to 1.92.3, which upstream rbcop
+# has not done yet. It ports every Layout change between the two releases (the
+# cops, the EmptyLinesAroundBody and MultilineLiteralBraceLayout mixins, the
+# brace corrector and IndentationStyle's string ranges) and their
+# autocorrect_incompatible_with lists. 1.92.3's EmptyLineAfterGuardClause also
+# skips `break if a; b` inside `begin ... end`, which the wasm patch used to
+# carry as a fix. Checked against RuboCop 1.92.3's recorded spec examples for
+# every Layout cop (rbcop's tests/spec_corpus, re-recorded). Drop this patch
+# once RBCOP_COMMIT targets 1.92.3.
+git -C "$CHECKOUT" apply "$PWD/rbcop-rubocop-1.92.3.patch"
 
 SYSROOT="$WASI_SDK/share/wasi-sysroot"
 export WASI_SDK_PATH="$WASI_SDK"

@@ -36,6 +36,7 @@ git am ../patches/0001-*.patch
 | 6 | PR | 0005 | classlib: add StringBuilder.repeat(int, int) |
 | 7 | PR | 0006 | classlib: add File.toPath |
 | 8 | PR | 0007 | classlib: add Spliterators.iterator and Spliterators.AbstractSpliterator |
+| 9 | PR | 0018 | classlib: keep a bounded TreeMap iterator inside its bound after remove() |
 
 The issue goes first because issues are cheap and it is the only change that
 turns wrong output into right output; the PRs follow from easiest to review.

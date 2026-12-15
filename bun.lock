@@ -26,14 +26,14 @@
     },
     "packages/java": {
       "name": "@scalar/java-fmt",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "dependencies": {
         "brotli-dec-wasm": "^2.3.2",
       },
     },
     "packages/kotlin": {
       "name": "@scalar/kotlin-fmt",
-      "version": "0.4.2",
+      "version": "0.5.0",
       "dependencies": {
         "brotli-dec-wasm": "^2.3.2",
       },
@@ -42,13 +42,13 @@
       "name": "@scalar/php-fmt",
       "version": "0.4.2",
       "dependencies": {
-        "@php-wasm/node-8-4": "3.1.64",
-        "@php-wasm/universal": "3.1.64",
+        "@php-wasm/node-8-4": "3.1.68",
+        "@php-wasm/universal": "3.1.68",
       },
     },
     "packages/ruby": {
       "name": "@scalar/ruby-fmt",
-      "version": "0.8.2",
+      "version": "0.9.0",
       "dependencies": {
         "@bjorn3/browser_wasi_shim": "^0.4.2",
         "brotli-dec-wasm": "^2.3.2",
@@ -142,17 +142,17 @@
 
     "@nodelib/fs.walk": ["@nodelib/fs.walk@1.2.8", "", { "dependencies": { "@nodelib/fs.scandir": "2.1.5", "fastq": "^1.6.0" } }, "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg=="],
 
-    "@php-wasm/logger": ["@php-wasm/logger@3.1.64", "", {}, "sha512-pN7iQJvMh9CJnXxqDbL7ZCxxNYulzuW4U2KqZCQ0e+tNjBUUEl0UpmgfhfdMyoIbxpbaxeqVc8n25NjIHDiJVQ=="],
+    "@php-wasm/logger": ["@php-wasm/logger@3.1.68", "", {}, "sha512-BvGRXiBDmT57k7R97acyczP1CJbvY2Ea0/kuinWWfUPs0RwRPt3Cj7RtfEA9DVbQVDxoSPVWSsIJ9z3WmRz6DQ=="],
 
-    "@php-wasm/node-8-4": ["@php-wasm/node-8-4@3.1.64", "", { "dependencies": { "@php-wasm/universal": "3.1.64", "wasm-feature-detect": "1.8.0" } }, "sha512-aSeRmSIVa1VOE59riSjk29w6MJYM8l3bglbw08fg5rNy4Znv5hkPEpIM8oKIAzEQdliC+ZduNMQ55GJMcoUjvg=="],
+    "@php-wasm/node-8-4": ["@php-wasm/node-8-4@3.1.68", "", { "dependencies": { "@php-wasm/universal": "3.1.68", "wasm-feature-detect": "1.8.0" } }, "sha512-FH+V2u1EwtLGPTVrFBWmI33qsxJWCxZPRXARrfZNrJms03FMP/5/IkaHcNTu0Hz8q6qScB7/SnHY7ODN8bGRgw=="],
 
-    "@php-wasm/progress": ["@php-wasm/progress@3.1.64", "", { "dependencies": { "@php-wasm/logger": "3.1.64" } }, "sha512-FWPEpio0mpleccuYpdaetkELL2PQBHID2WtZ1IeqN5ObNWiNbwKbijt/f/5lYw7LQixrMRbwAXlYIqpgSou7bQ=="],
+    "@php-wasm/progress": ["@php-wasm/progress@3.1.68", "", { "dependencies": { "@php-wasm/logger": "3.1.68" } }, "sha512-mC2uxonCzrRrbB+f3JQsCcCN4bEObFl38hlRzMppycbOqRsPlNimJQUhqLM++wmQExeCoHn3q9Mj7iycvB9ERA=="],
 
-    "@php-wasm/stream-compression": ["@php-wasm/stream-compression@3.1.64", "", { "dependencies": { "@php-wasm/util": "3.1.64" } }, "sha512-NlyE0G18hsdcDJvdPqEMacp+w9t0J7oV95S5+sX+MQUw0X4xoSRs8++i9brm3Cv+TuYd+9h67GitGxE/xM6htg=="],
+    "@php-wasm/stream-compression": ["@php-wasm/stream-compression@3.1.68", "", { "dependencies": { "@php-wasm/util": "3.1.68" } }, "sha512-iUNXERTIi1HrQ2ZwflSMJrfko22oJdQgyK4d5Fj7RY9WW8/HGEBUiaymFXzQ8r8oMqUfmQI4w2rvsN1C9mIkUw=="],
 
-    "@php-wasm/universal": ["@php-wasm/universal@3.1.64", "", { "dependencies": { "@php-wasm/logger": "3.1.64", "@php-wasm/progress": "3.1.64", "@php-wasm/stream-compression": "3.1.64", "@php-wasm/util": "3.1.64", "ini": "4.1.2" } }, "sha512-Wy0JaSqv2SJhcmJAdpE7LpiGLSHIqrxbqkuihBKwcUA+OMQfRC13NT9YB4ezgQn0XWExftJAkJLCCgLFYVWVMw=="],
+    "@php-wasm/universal": ["@php-wasm/universal@3.1.68", "", { "dependencies": { "@php-wasm/logger": "3.1.68", "@php-wasm/progress": "3.1.68", "@php-wasm/stream-compression": "3.1.68", "@php-wasm/util": "3.1.68", "ini": "4.1.2" } }, "sha512-9qJrLXuoAZjTgVdGZHiikFtLM+iyOpLTydblFRjxl6bfley3VWRvWhPdkzyRRrVOcwYnRxFrlLMn2eMaTMHtJA=="],
 
-    "@php-wasm/util": ["@php-wasm/util@3.1.64", "", {}, "sha512-Qb5V0xgiYiYvVCqbPP+bRMkfqmDCnP0Mojc934feKTdKU86xFQ+kCXuPUnxv447gMMKhKqCC4DuUL9A9GKowUg=="],
+    "@php-wasm/util": ["@php-wasm/util@3.1.68", "", {}, "sha512-1F6e8vjvqa68cNYGMZbzpbhBgl9R/DO8+5VmjEZAzz5unXnarifKM87rLQwmc8roLJHq4LPZcplSN3hnfRvyOA=="],
 
     "@pnpm/deps.graph-sequencer": ["@pnpm/deps.graph-sequencer@1100.0.1", "", {}, "sha512-pOr5+q1fLYKwFN3LAJuGZEnfXDcQ73zqgDHMtGy+K+uIoUqyY+6MeDCWFwfu+4EFuq76I5EPFofoNAI+Bmmq4A=="],
 
@@ -276,7 +276,7 @@
 
     "jsonc-parser": ["jsonc-parser@3.3.1", "", {}, "sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ=="],
 
-    "launch-editor": ["launch-editor@2.14.1", "", { "dependencies": { "picocolors": "^1.1.1", "shell-quote": "^1.8.4" } }, "sha512-QWBrQsMpH7gPr965dsKD/3cKWiNoTjpATQf++Xq63N6sKRGMwlVXz41O1IZTMfZQgBctD/K5Zt06+/I6pP6+HA=="],
+    "launch-editor": ["launch-editor@2.14.2", "", { "dependencies": { "picocolors": "^1.1.1", "shell-quote": "^1.10.0" } }, "sha512-NHJEb30MGBCkmZXLZwz25t37QR4aY03ZzPYUJXOJaOa92uWwExI9SBQUuIznBYc1xkD7cJNGX7oc3Nl3sq2kQQ=="],
 
     "lefthook": ["lefthook@2.2.2", "", { "optionalDependencies": { "lefthook-android-arm64": "2.2.2", "lefthook-darwin-arm64": "2.2.2", "lefthook-darwin-x64": "2.2.2", "lefthook-freebsd-arm64": "2.2.2", "lefthook-freebsd-x64": "2.2.2", "lefthook-linux-arm64": "2.2.2", "lefthook-linux-x64": "2.2.2", "lefthook-openbsd-arm64": "2.2.2", "lefthook-openbsd-x64": "2.2.2", "lefthook-windows-arm64": "2.2.2", "lefthook-windows-x64": "2.2.2" }, "bin": { "lefthook": "bin/index.js" } }, "sha512-37fYHAhL12r1twaEV0PA5TwoIT491eTGGYjhhXxlYNMq3DSkiGZBQ++Jfk5maXj0vq52NRauLtMikBKtbNJs3Q=="],
 
@@ -338,7 +338,7 @@
 
     "semver": ["semver@7.8.5", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA=="],
 
-    "shell-quote": ["shell-quote@1.10.0", "", {}, "sha512-w1aiOKwKuRgtwAReIIj89puqg+I7GvX4IbLrvmhXbzQsj1+Zwi4VO3+fa6ZF91TWSjIxoEkKnMeHcLEODK5ZXA=="],
+    "shell-quote": ["shell-quote@1.12.0", "", {}, "sha512-PcByqNyT/38F2kDNi006HAMRJaULuBzq/FOsw3qdZvX/GA9W/jamDaRskgHjubHiftXK5sIFxLNkvrXUwcof6Q=="],
 
     "sisteransi": ["sisteransi@1.0.5", "", {}, "sha512-bLGGlR1QxBcynn2d5YmDX4MGjlZvy2MRBDRNHLJ8VI6l6+9FUiyTFNJ0IveOSP0bcXgVDPRcfGqA0pjaqUpfVg=="],
 

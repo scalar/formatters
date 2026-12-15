@@ -11,7 +11,7 @@
     {
       "artifact": "rbcop_fmt.wasm",
       "name": "RuboCop",
-      "version": "1.92.2",
+      "version": "1.92.3",
       "license": "MIT",
       "text": "rbcop:config/LICENSE",
       "note": "rbcop ports RuboCop's cops and compiles in its config/default.yml and config/obsoletion.yml."
@@ -94,7 +94,7 @@
     {
       "artifact": "rbcop_fmt.wasm",
       "name": "wasi-libc",
-      "version": "wasi-sdk 25",
+      "version": "wasi-sdk 34",
       "license": "MIT",
       "offered": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
       "text": "texts/wasi-libc-LICENSE-MIT"
@@ -102,7 +102,7 @@
     {
       "artifact": "rbcop_fmt.wasm",
       "name": "musl (in wasi-libc)",
-      "version": "wasi-sdk 25",
+      "version": "wasi-sdk 34",
       "license": "MIT",
       "text": "texts/wasi-libc-musl-COPYRIGHT",
       "verbatim": true
@@ -110,14 +110,14 @@
     {
       "artifact": "rbcop_fmt.wasm",
       "name": "cloudlibc (in wasi-libc)",
-      "version": "wasi-sdk 25",
+      "version": "wasi-sdk 34",
       "license": "BSD-2-Clause",
       "text": "texts/wasi-libc-cloudlibc-LICENSE"
     },
     {
       "artifact": "rbcop_fmt.wasm",
       "name": "musl-fts (in wasi-libc)",
-      "version": "wasi-sdk 25",
+      "version": "wasi-sdk 34",
       "license": "BSD-3-Clause",
       "text": "texts/wasi-libc-musl-fts-COPYING"
     }

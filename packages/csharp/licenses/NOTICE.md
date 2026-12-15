@@ -9,9 +9,9 @@ Built by `build/csharp_fmt/build.sh`; the versions are pinned at the top of it.
 
 | Component | Version | License | Text |
 |---|---|---|---|
-| CSharpier | 1.3.0 | MIT | `csharpier-LICENSE` |
+| CSharpier | 1.4.0 | MIT | `csharpier-LICENSE` |
 | Roslyn (`Microsoft.CodeAnalysis.CSharp`) | 5.3.0 | MIT | `dotnet-LICENSE` |
-| .NET runtime and class library | 10.0.15 | MIT | `dotnet-LICENSE` |
+| .NET runtime and class library | 10.0.16 | MIT | `dotnet-LICENSE` |
 | Emscripten | 3.1.56 | MIT / NCSA | `emscripten-LICENSE` |
 | Unicode ICU data (`icudt.dat`) | ships with the above | Unicode-3.0 | `dotnet-ThirdPartyNotices` |
 

@@ -15,7 +15,7 @@ Built by `build/kotlin_fmt/build.sh`; the versions are pinned there and in
 | [ktrs](https://github.com/Hexay/ktrs) (`ktrs-fmt`, `ktrs-psi`, `ktrs-parser`, `ktrs-lexer`, `ktrs-syntax`) | 0.5.3 | MIT OR Apache-2.0 | Apache-2.0 |
 | [ec4rs](https://github.com/TheDaemoness/ec4rs) | 1.2.0 | Apache-2.0 | Apache-2.0 |
 | [text-size](https://github.com/rust-analyzer/text-size) | 1.1.1 | MIT OR Apache-2.0 | Apache-2.0 |
-| Rust standard library, including `dlmalloc` 0.2.14 and `compiler_builtins` 0.1.160 | 1.99.1 | MIT OR Apache-2.0 (`compiler_builtins` adds parts under Apache-2.0 WITH LLVM-exception) | Apache-2.0 |
+| Rust standard library, including `dlmalloc` 0.2.14 and `compiler_builtins` 0.1.160 | 1.100.1 | MIT OR Apache-2.0 (`compiler_builtins` adds parts under Apache-2.0 WITH LLVM-exception) | Apache-2.0 |
 
 ktrs does not link the tools it reimplements, it ports them. So no Kotlin, JVM
 or ktfmt *binary* is in this artifact, but their code is, translated to Rust,
@@ -73,7 +73,7 @@ And for the crates linked as they are:
 
 - **ec4rs** 1.2.0: Copyright TheDaemoness and the ec4rs contributors (no copyright line of its own; taken from its authors).
 - **text-size** 1.1.1: Copyright Aleksey Kladov, Christopher Durham and the text-size contributors (no copyright line of its own; taken from its authors).
-- **Rust standard library** 1.99.1: Copyrights in the Rust project are retained
+- **Rust standard library** 1.100.1: Copyrights in the Rust project are retained
   by their contributors. The parts of `compiler_builtins` under the LLVM
   exception need no notice in compiled form; they are listed so the omission is
   visible.

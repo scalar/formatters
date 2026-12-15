@@ -161,3 +161,12 @@ say so.
   until it reports an infinite loop. `rbcop-wasm.patch` makes the skip depend on
   the same distinction. With it the corpus matches at both widths the
   conformance test runs, with RuboCop's give-up matched by a rejection.
+- RuboCop 1.92.3 changed 22 Layout cops and the mixins behind them, and upstream
+  rbcop still targets 1.92.2, so `rbcop-rubocop-1.92.3.patch` ports the
+  changes. RuboCop's spec examples for every Layout cop, re-recorded with
+  1.92.3 on the pinned rubocop-ast, parser and prism, went from 200 mismatches
+  in 32 variants to none in 355. 1.92.3's EmptyLineAfterGuardClause now skips
+  the `begin ... end` guard above too, so `rbcop-wasm.patch` lost that hunk and
+  the package formats `time.rb` instead of giving up on it. A 2,140-file corpus
+  (the Ruby 3.3 standard library, rubocop 1.92.3, rubocop-ast, parser and
+  prism) then matched native RuboCop 1.92.3 at both widths.

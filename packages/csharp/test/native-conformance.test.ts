@@ -19,7 +19,7 @@ import { format } from '../src/index'
 import { describe, expect, it } from 'bun:test'
 
 /** Kept in step with CSHARPIER_VERSION in build/csharp_fmt/build.sh. */
-const CSHARPIER_VERSION = '1.3.0'
+const CSHARPIER_VERSION = '1.4.0'
 
 /**
  * Whether a native csharpier of exactly our version is available and runnable.

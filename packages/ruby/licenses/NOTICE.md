@@ -26,7 +26,7 @@ Applies to these 50 components, each under its own copyright notice:
 - **crossbeam-epoch** 0.9.21 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2019 The Crossbeam Project Developers.
 - **crossbeam-utils** 0.8.23 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2019 The Crossbeam Project Developers.
 - **fancy-regex** 0.14.0 (rbcop_fmt.wasm): Copyright 2015 The Fancy Regex Authors.
-- **form_urlencoded** 1.2.2 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2016 The rust-url developers.
+- **form_urlencoded** 1.2.3 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2016 The rust-url developers.
 - **glob** 0.3.4 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2014 The Rust Project Developers.
 - **idna** 1.1.0 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2025 The rust-url developers.
 - **idna_adapter** 1.2.2 (rbcop_fmt.wasm; offered as Apache-2.0 OR MIT): Copyright (c) The rust-url developers.
@@ -39,7 +39,7 @@ Applies to these 50 components, each under its own copyright notice:
 - **regex** 1.13.1 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2014 The Rust Project Developers.
 - **regex-automata** 0.4.18 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2014 The Rust Project Developers.
 - **regex-syntax** 0.8.11 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2014 The Rust Project Developers.
-- **RuboCop** 1.92.2 (rbcop_fmt.wasm): Copyright (c) 2012-26 Bozhidar Batsov. rbcop ports RuboCop's cops and compiles in its config/default.yml and config/obsoletion.yml.
+- **RuboCop** 1.92.3 (rbcop_fmt.wasm): Copyright (c) 2012-26 Bozhidar Batsov. rbcop ports RuboCop's cops and compiles in its config/default.yml and config/obsoletion.yml.
 - **rubocop-capybara** 3.1.0 (rbcop_fmt.wasm): Copyright (c) 2014 Ian MacLeod <ian@nevir.net>.
 - **rubocop-factory_bot** 2.28.0 (rbcop_fmt.wasm): Copyright (c) 2014 Ian MacLeod <ian@nevir.net>.
 - **rubocop-minitest** 0.41.0 (rbcop_fmt.wasm): Copyright (c) 2019-2026 Bozhidar Batsov, Jonas Arvidsson, Koichi ITO.
@@ -62,9 +62,9 @@ Applies to these 50 components, each under its own copyright notice:
 - **toml_writer** 1.1.3+spec-1.1.0 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) Individual contributors.
 - **unicode-display_width** 3.3.0 (rbcop_fmt.wasm): Copyright (c) 2011, 2015-2026 Jan Lelis. rbcop's display-width table was generated from it and is compiled in.
 - **unicode-emoji** 4.3.0 (rbcop_fmt.wasm): Copyright (c) 2017-2026 Jan Lelis, https://janlelis.com. The source of unicode-display_width's emoji data, and so of the same table.
-- **url** 2.5.8 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2025 The rust-url developers.
+- **url** 2.5.9 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2013-2025 The rust-url developers.
 - **utf8_iter** 1.0.4 (rbcop_fmt.wasm; offered as Apache-2.0 OR MIT): Copyright Mozilla Foundation.
-- **wasi-libc** wasi-sdk 25 (rbcop_fmt.wasm; offered as Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT): no copyright line in its license text.
+- **wasi-libc** wasi-sdk 34 (rbcop_fmt.wasm; offered as Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT): no copyright line in its license text.
 - **winnow** 1.0.4 (rbcop_fmt.wasm): no copyright line in its license text.
 
 ```text
@@ -82,7 +82,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Applies to these 3 components, each under its own copyright notice:
 
-- **cloudlibc (in wasi-libc)** wasi-sdk 25 (rbcop_fmt.wasm): Copyright (c) 2015-2017 Nuxi (https://nuxi.nl/) and contributors.
+- **cloudlibc (in wasi-libc)** wasi-sdk 34 (rbcop_fmt.wasm): Copyright (c) 2015-2017 Nuxi (https://nuxi.nl/) and contributors.
 - **ruby-rbs** 0.3.0 (rbcop_fmt.wasm): Copyright (C) 2019 Soutaro Matsumoto. All rights reserved.
 - **ruby-rbs-sys** 0.3.0 (rbcop_fmt.wasm): Copyright (C) 2019 Soutaro Matsumoto. All rights reserved.
 
@@ -113,7 +113,7 @@ SUCH DAMAGE.
 
 Applies to this component; its copyright notices are in the text:
 
-- **musl-fts (in wasi-libc)** wasi-sdk 25 (rbcop_fmt.wasm).
+- **musl-fts (in wasi-libc)** wasi-sdk 34 (rbcop_fmt.wasm).
 
 ```text
 Copyright (c) 1989, 1993
@@ -148,7 +148,7 @@ SUCH DAMAGE.
 
 Applies to this component; its copyright notices are in the text:
 
-- **musl (in wasi-libc)** wasi-sdk 25 (rbcop_fmt.wasm).
+- **musl (in wasi-libc)** wasi-sdk 34 (rbcop_fmt.wasm).
 
 ```text
 musl as a whole is licensed under the following standard MIT license:
@@ -227,6 +227,7 @@ Kylie McClain
 Leah Neukirchen
 Luca Barbato
 Luka Perkov
+Lynn Ochs
 M Farkas-Dyck (Strake)
 Mahesh Bodapati
 Markus Wichmann
@@ -256,7 +257,6 @@ Stefan O'Rear
 Szabolcs Nagy
 Timo Teräs
 Trutz Behn
-Valentin Ochs
 Will Dietz
 William Haddon
 William Pitcock
@@ -296,7 +296,7 @@ domain. The code also comes with a fallback permissive license for use
 in jurisdictions that may not recognize the public domain.
 
 The smoothsort implementation (src/stdlib/qsort.c) is Copyright © 2011
-Valentin Ochs and is licensed under an MIT-style license.
+Lynn Ochs and is licensed under an MIT-style license.
 
 The x86_64 port was written by Nicholas J. Kain and is licensed under
 the standard MIT terms.

@@ -12,10 +12,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 DOTNET_VERSION="${DOTNET_VERSION:-10.0}"
-CSHARPIER_VERSION="${CSHARPIER_VERSION:-1.3.0}"
+CSHARPIER_VERSION="${CSHARPIER_VERSION:-1.4.0}"
 # Ships the wasmconsole template. The templates are not part of the SDK or the
 # workload; they are a separate NuGet package, versioned per TFM.
-TEMPLATES_VERSION="${TEMPLATES_VERSION:-10.0.15}"
+TEMPLATES_VERSION="${TEMPLATES_VERSION:-10.0.16}"
 
 TOOLCHAIN="$PWD/toolchain"
 OUT_DIR="../../packages/csharp"

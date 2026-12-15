@@ -50,20 +50,20 @@ __pycache__/
 build/csharp_fmt/toolchain/
 build/csharp_fmt/work/
 
-# swift build scratch (Swift toolchain, the wasm SDK, Binaryen, swift-format)
+# swift build scratch (Swift toolchain, the wasm SDK, Binaryen, SwiftFormat)
 #
-# `swift-format` has no trailing slash on purpose: build.sh clones it, but it is
+# `SwiftFormat` has no trailing slash on purpose: build.sh clones it, but it is
 # convenient to point it at a local checkout with a symlink, and a directory
 # pattern would not match one.
 build/swift_fmt/toolchain/
-build/swift_fmt/swift-format
+build/swift_fmt/SwiftFormat
 build/swift_fmt/.build/
 build/swift_fmt/Package.resolved
 build/swift_fmt/*.wasm
 
 # rustfmt build scratch (the rust-lang/rust checkout build.sh clones)
 #
-# `rust` has no trailing slash on purpose, matching swift-format above: build.sh
+# `rust` has no trailing slash on purpose, matching SwiftFormat above: build.sh
 # clones it, but pointing it at a local checkout with a symlink is convenient
 # and a directory pattern would not match one.
 build/rust_fmt/rust

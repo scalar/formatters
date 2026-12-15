@@ -4,7 +4,7 @@ This is the build behind [`@scalar/csharp-fmt`](../../packages/csharp), and the
 measurements that decided how it is configured. Read it before changing a flag:
 two of them change output rather than size.
 
-Reference tool: **CSharpier 1.3.0**. Status: exact.
+Reference tool: **CSharpier 1.4.0**. Status: exact.
 
 ## Why CSharpier and not `dotnet format`
 
@@ -40,21 +40,34 @@ browser one. It runs under plain `node`, no flags.
 
 ## It works
 
-613 real C# files formatted through the wasm build under plain Node 22, then
-compared byte-for-byte against `csharpier format` 1.3.0 running natively on the
-same files:
+588 real C# files formatted through the wasm build, then compared
+byte-for-byte against `csharpier format` 1.4.0 running natively on the same
+files, each with its defaults:
 
 | | |
 |:---|---:|
-| byte-identical | 591 |
-| differ only by a UTF-8 BOM | 22 |
+| byte-identical | 561 |
+| differ only by a UTF-8 BOM | 27 |
 | real divergences | **0** |
 
-The corpus is CSharpier's own formatting test files — which exist precisely to
-cover every C# construct — plus its own source: 248 and 365 respectively. Two
-files were dropped from the 615 available, both bad inputs rather than
-formatter failures: one is UTF-16 encoded, and one is a benchmark fixture whose
-contents are C# source escaped inside C# string literals, so it does not parse.
+The corpus is CSharpier 1.4.0's own formatting test files — which exist
+precisely to cover every C# construct — plus its own source: 208 and 387
+respectively. Seven of the 595 were dropped:
+
+- three are bad inputs rather than formatter failures: one is UTF-16 encoded,
+  one is a benchmark fixture whose contents are C# source escaped inside C#
+  string literals, and one is an MSBuild test case that is meant not to compile.
+  Neither side formats the last two.
+- four (`Modifiers_Sort`, `UsingDirectives_CSharpierIgnore3`,
+  `UsingDirectives_CSharpierIgnore5`, `UsingDirectives_EdgeCase10`) the CLI
+  refuses with "Failed formatting validation", while the package formats them.
+  After formatting, the CLI re-parses its output and compares syntax trees,
+  and it writes nothing when they differ — here because of modifier sorting or
+  a `using` split across lines. That check lives in the CLI's
+  `FormattingEngine`, not in `CSharpFormatter.Format`, and the package does not
+  replicate it, so on these files it returns what the library prints. It is not
+  new in 1.4.0: the 1.3.0 CLI already refuses `Modifiers_Sort` and
+  `UsingDirectives_EdgeCase10`.
 
 The BOM difference is a wrapper concern, not a formatter one: the library drops
 a leading `﻿` and the CLI re-attaches it from the encoding it detected. A

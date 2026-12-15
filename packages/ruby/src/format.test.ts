@@ -100,7 +100,7 @@ describe('format', () => {
     expect(() => formatSync('class A\n  def x\nend')).toThrow(/not valid Ruby/)
   })
 
-  // Native RuboCop 1.92.2 reports "Infinite loop detected" on exactly this
+  // Native RuboCop 1.92.3 reports "Infinite loop detected" on exactly this
   // source and config: tab indentation and separator-aligned hashes, broken at
   // 20 columns, never stop rearranging each other. The pass gives up the same
   // way, and nothing half-corrected is returned.

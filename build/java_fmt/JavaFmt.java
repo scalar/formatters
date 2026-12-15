@@ -1,8 +1,6 @@
+import com.google.googlejavaformat.java.CliFormat;
 import com.google.googlejavaformat.java.Formatter;
-import com.google.googlejavaformat.java.ImportOrderer;
 import com.google.googlejavaformat.java.JavaFormatterOptions;
-import com.google.googlejavaformat.java.RemoveUnusedImports;
-import com.google.googlejavaformat.java.StringWrapper;
 import java.util.function.BiFunction;
 import org.graalvm.webimage.api.JS;
 import org.graalvm.webimage.api.JSString;
@@ -39,10 +37,12 @@ public final class JavaFmt {
    * - a delimited string rather than a JSObject because reading typed fields
    * back out of one costs more code on this side than parsing four values.
    *
-   * The steps and their order are FormatFileCallable's, because the reference
-   * this package claims to be is the tool, not the Formatter class. Calling
-   * formatSource alone leaves imports untouched and text blocks unreflowed, and
-   * the conformance test sees that immediately as a divergence.
+   * This is the call FormatFileCallable makes, because the reference this
+   * package claims to be is the tool, not the Formatter class. Since 2.0.0 the
+   * import fixes and string reflow run inside that one formatSource, behind the
+   * cleanups the CLI enables by default, so chaining them by hand would not be
+   * the same pipeline. CliFormat is the TeaVM build's bridge to it, compiled in
+   * here unchanged.
    */
   private static String format(String source, String options) {
     String[] parts = options.split("\\|", -1);
@@ -53,16 +53,9 @@ public final class JavaFmt {
     try {
       Formatter formatter =
           new Formatter(JavaFormatterOptions.builder().style(style).build());
-      String output = formatter.formatSource(source);
-      if (parts[2].equals("1")) {
-        output = RemoveUnusedImports.removeUnusedImports(output);
-      }
-      if (parts[1].equals("1")) {
-        output = ImportOrderer.reorderImports(output, style);
-      }
-      if (parts[3].equals("1")) {
-        output = StringWrapper.wrap(output, formatter);
-      }
+      String output =
+          CliFormat.format(
+              formatter, source, parts[2].equals("1"), parts[1].equals("1"), parts[3].equals("1"));
       return OK + output;
     } catch (Throwable t) {
       String message = t.getMessage();

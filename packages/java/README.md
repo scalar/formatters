@@ -74,7 +74,7 @@ below this floor — is judged on what its engine actually does.
 ```js
 import { googleJavaFormatVersion } from '@scalar/java-fmt'
 
-googleJavaFormatVersion // '1.36.1'
+googleJavaFormatVersion // '2.0.0'
 ```
 
 "Exact against google-java-format" is a claim about a named release, so the
@@ -144,7 +144,7 @@ await init({ url: '/assets/java_fmt.wasm', encoding: 'none' })
 ## This is the real google-java-format, and the output is exact
 
 This is **actual [google-java-format](https://github.com/google/google-java-format)
-1.36.1** — including javac's own parser, which is what it uses to read Java —
+2.0.0** — including javac's own parser, which is what it uses to read Java —
 compiled to WebAssembly by [TeaVM](https://teavm.org). It is not a
 reimplementation, so it does not drift.
 
@@ -153,11 +153,10 @@ version running on a JVM, in both styles. That test *asserts* rather than
 reports: any divergence is a real bug. It skips cleanly when no JVM is around,
 so a toolchain-free checkout still passes.
 
-Beyond the samples in that test, the build is checked against 658 real Java
-files — the Guava 33.5.0 and google-java-format sources — formatted by both the
-wasm build and the native CLI, in both styles. All 1316 comparisons are
-byte-identical, and so is a run of the same corpus through the GraalVM Web Image
-build of the same version.
+Beyond the samples in that test, the build is checked against 669 real Java
+files — the Guava 33.6.0 and google-java-format sources — formatted by both the
+wasm build and the native CLI, in both styles. All 1338 comparisons are
+byte-identical.
 
 ### The six patched sites, and why they do not affect that claim
 
@@ -173,30 +172,37 @@ each with the call the probe resolves to on the pinned JDK 21:
 | `JavaInput.buildToks` | `Constructor` lookup, because the handler is a static class on some JDKs and an inner class on others | `new DeferredDiagnosticHandler(log)` |
 | `JavacTokens.getRawCharactersReflectively` | field lookup of `JavaTokenizer.reader`, falling back to the tokenizer | `getRawCharacters(begin, end)` |
 | `JavaInputAstVisitor.isModuleImport` | `Method` lookup of `ImportTree.isModule`, added in JDK 23 | `false` |
-| `RemoveUnusedImports` | `CaseTree.getLabels`, `JCImport.getQualifiedIdentifier`, `ImportTree.isModule` | direct calls, and `false` for the last |
+| `RemoveUnusedImports` | `JCImport.getQualifiedIdentifier`, whose return type differs between JDKs, and `ImportTree.isModule` | a direct call, and `false` |
 
 Each is a *version probe*, not a formatting decision — on JDK 21 there is one
 answer and the patch is that answer. That is an argument, though, not evidence,
-so the build proves it: the same 658-file corpus is formatted by a stock
-`google-java-format-1.36.1-all-deps.jar` and by one carrying these patches, both
-on a plain JVM. 658/658 identical. The corpus run above then shows the wasm
+so the build proves it: the same 669-file corpus is formatted by a stock
+`google-java-format-2.0.0-all-deps.jar` and by one carrying these patches, both
+on a plain JVM. 669/669 identical. The corpus run above then shows the wasm
 matching the *stock* jar, which is the claim that matters.
 
 ## `format()` is the CLI, not just the `Formatter` class
 
-Calling `Formatter.formatSource` is the obvious way to wrap this library and it
-is not what the tool does. `google-java-format <file>` runs four steps, and the
-last three are on by default:
+Calling the public `Formatter.formatSource(String)` is the obvious way to wrap
+this library and it is not what the tool does. Since 2.0.0,
+`google-java-format <file>` makes one call to a package-private
+`formatSource` overload, which runs the cleanup passes the CLI turns on by
+default before laying the file out, and reflows strings after:
 
-1. `Formatter.formatSource`
-2. `RemoveUnusedImports`
-3. `ImportOrderer`
-4. `StringWrapper` — reflows string literals past the margin
+1. cleanups — remove unused imports, the AST cleanups (redundant semicolons
+   among them), reorder modifiers, sort imports
+2. layout
+3. `StringWrapper` — reflows string literals past the margin
 
-Stopping at step 1 leaves imports untouched and text blocks unreflowed. That is
-a visible divergence — the conformance test caught it on a text block sample —
-and since the reference this package claims to be is *the tool*, `format()`
-replicates all four, in that order.
+The public overload skips the import passes and the reflow, which leaves
+imports untouched and text blocks unreflowed — a visible divergence. Since the
+reference this package claims to be is *the tool*, `format()` makes the CLI's
+own call, through a one-method bridge class in google-java-format's package
+(`build/java_fmt_teavm/src/main/java/com/google/googlejavaformat/java/CliFormat.java`).
+`sortImports`, `removeUnusedImports` and `reflowLongStrings` map to the CLI's
+`--skip-sorting-imports`, `--skip-removing-unused-imports` and
+`--skip-reflowing-long-strings`; the other cleanups are always on, as they are
+in the CLI without flags.
 
 ## One artifact, and how to get it
 
@@ -220,14 +226,14 @@ the bytes in git are the bytes the tests run against.
 plus a patch series and a jar of `java.*` shims, both in `build/teavm`, which
 `@scalar/kotlin-fmt` also used until it moved to ktrs. The patches add class-library members javac needs
 (`StringBuilder.repeat`, `File.toPath`, `Spliterators.iterator` and
-`AbstractSpliterator`), four class-library bug fixes and a class-initializer
+`AbstractSpliterator`), five class-library bug fixes and a class-initializer
 miscompile fix, one change per patch. The shims supply the classes upstream has
 no counterpart for at all (`IOError`, `URLClassLoader`, `Normalizer`,
 `BreakIterator`). `build/teavm/README.md` explains the split, and
 `build/teavm/upstream/` drafts the PRs. Until they land, reproducing the artifact
 means compiling TeaVM. See `.claude/architecture.md` for the trade-off.
 
-Four of those patches are worth naming, because without them the module builds
+Five of those patches are worth naming, because without them the module builds
 and then produces wrong answers or none:
 
 - **`Collectors.joining` dropped empty elements.** It used "is the buffer empty"
@@ -243,6 +249,12 @@ and then produces wrong answers or none:
   straight to `Paths.get`, so the first `format()` in a process threw
   `NullPointerException` — and only the first, because TeaVM marks a class
   initialized even when its initializer throws.
+- **`subMap(a, b).clear()` on a `TreeMap` emptied the rest of the map.** The
+  view's iterator lost its upper bound after a `remove()`. Guava's
+  `TreeRangeSet` coalesces ranges that way, so google-java-format 2.0.0's
+  semicolon cleanup lost track of an enum's members and deleted the `;` of
+  every field and statement after its constants: 43 of the 669 corpus files,
+  each one an enum with a body.
 
 ## Things worth knowing before you rely on this
 
@@ -259,6 +271,16 @@ Binaryen models; V8 was the side typing it as a nullable `exnref`, and V8 has
 since been fixed. So the artifact is now TeaVM's `ADVANCED` output put through
 `wasm-opt -O3`, which takes it from 0.83MB to 0.77MB and formats about 14%
 faster. The conformance corpus is what says it changed no output.
+
+**This is google-java-format on JDK 21.** google-java-format reads Java with
+the JDK's own javac, so its output depends on the JDK it runs on, and this
+package embeds JDK 21's. The difference that shows is `///` comments: from JDK
+23 javac reads them as Markdown doc comments, and google-java-format then
+re-wraps them as doc comments and counts a `[Link]` in one as a use of the
+import it names. On JDK 21 they are ordinary line comments. On the 669-file corpus, 30 of
+the 1338 comparisons differ between google-java-format 2.0.0 on JDK 21 and on
+JDK 25, every one in a file with `///` comments. To check this package's output
+in CI with the jar, run the jar on JDK 21.
 
 **google-java-format is not idempotent in `aosp` style.** Reflowing a long
 string literal writes the `+` continuation at a hardcoded four columns, and a
@@ -290,8 +312,8 @@ We are API nerds. You too? Let's chat on Discord: <https://discord.gg/scalar>
 The package's own code is MIT. The artifact is not only our code, and the terms
 that matter are in `licenses/`:
 
-- google-java-format and its bundled dependencies — Apache-2.0, plus MIT for the
-  Checker Framework qualifiers
+- google-java-format and its bundled dependencies — Apache-2.0, plus
+  BSD-2-Clause for commonmark-java
 - TeaVM's class library, compiled into the module — Apache-2.0
 - javac's parser, which google-java-format uses to read Java — GPLv2 **with the
   Classpath Exception**

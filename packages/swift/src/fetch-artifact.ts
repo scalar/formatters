@@ -37,7 +37,7 @@ export const createArtifactLoader = (): {
     const url = options.url ?? new URL('../swift_fmt.wasm.br', import.meta.url)
     const response = await fetch(url)
     if (!response.ok) {
-      throw new Error(`could not fetch the swift-format artifact from ${String(url)} (HTTP ${response.status})`)
+      throw new Error(`could not fetch the SwiftFormat artifact from ${String(url)} (HTTP ${response.status})`)
     }
 
     const body = new Uint8Array(await response.arrayBuffer())

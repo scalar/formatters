@@ -2,9 +2,10 @@
 // `rubocop --autocorrect --only Layout`.
 //
 // This is the whole of the evidence for the package. It is rbcop - RuboCop
-// 1.92.2 reimplemented in Rust and compiled to wasm - and a reimplementation is
-// exact only for as long as something keeps checking it against the tool it
-// reimplements. So this asserts rather than reports: any divergence is a bug.
+// reimplemented in Rust, its Layout cops patched to 1.92.3, and compiled to
+// wasm - and a reimplementation is exact only for as long as something keeps
+// checking it against the tool it reimplements. So this asserts rather than
+// reports: any divergence is a bug.
 //
 // The native side is the actual command-line tool over a directory of files,
 // reading the same `.rubocop.yml` the package builds, and nothing of ours:
@@ -295,17 +296,16 @@ end
 `,
   'already clean': `x = 1
 `,
-  // A guard clause with a statement after it on the same line. RuboCop skips
-  // it when the two share a `begin` - every multi-statement body in parser's
-  // AST - but a `begin ... end` without rescue holds its statements directly,
-  // so there the guard is an offense, and the blank line it asks for is one
-  // Layout/EmptyLinesAroundBeginBody removes: RuboCop reports an infinite loop
-  // and, when the guard is the last statement before `end`, gives up. rbcop
-  // skipped it everywhere and returned the file. The build patches that (see
-  // build/rbcop_fmt/rbcop-wasm.patch); a 2,184-file corpus found it in the
-  // standard library's time.rb. All four are pinned: the ordinary case, the
-  // kwbegin case RuboCop corrects, the one it gives up on, and a rescue, which
-  // puts a `begin` back around the statements.
+  // A guard clause with a statement after it on the same line, which RuboCop
+  // skips. Through 1.92.2 it skipped only a guard in a parser `begin` - every
+  // multi-statement body except a `begin ... end` without rescue, which holds
+  // its statements directly - so there it asked for a blank line that
+  // Layout/EmptyLinesAroundBeginBody removed, reported an infinite loop, and,
+  // with the guard last before `end`, gave up. 1.92.3 skips it in a `kwbegin`
+  // too (build/rbcop_fmt/rbcop-rubocop-1.92.3.patch ports that). A 2,184-file
+  // corpus found the form in the standard library's time.rb. All four are
+  // pinned: the ordinary case, the two kwbegin cases, and a rescue, which puts
+  // a `begin` back around the statements.
   'a guard clause sharing its line with a statement': `def f
   return if a; b = 1
   c
@@ -514,14 +514,27 @@ describe('rubocop-conformance', () => {
   )
 
   // The comparison above treats a file RuboCop gives up on as one the package
-  // must reject. That path is only tested if a sample takes it.
+  // must reject. That path is only tested if an input takes it: tab
+  // indentation and separator-aligned hashes, broken at 20 columns, never stop
+  // rearranging each other.
   it.skipIf(!matchesPins)(
-    'includes a sample RuboCop gives up on, which the package rejects',
+    'includes an input RuboCop gives up on, which the package rejects',
     async () => {
-      const source = SAMPLES['a guard clause sharing its line last inside begin and end until'] ?? ''
+      const source =
+        'class Client\n  def initialize(base_url:, token: nil, timeout: 30, retries: 3, logger: nil)\n' +
+        '    @opts = { timeout: timeout, retries: retries, logger: logger, headers: { "a" => 1, "bb" => 2 } }\n' +
+        '  end\n  def call(path, params = {})\n    foo(aaaa,\n      bbbb, cccc)\n    x = if value\n    end\n  end\nend'
+      const options: FormatOptions = {
+        printWidth: 20,
+        rubocopConfig: {
+          'Layout/HashAlignment': { EnforcedHashRocketStyle: 'key', EnforcedColonStyle: 'separator' },
+          'Layout/IndentationStyle': { EnforcedStyle: 'tabs' },
+          'Layout/MultilineHashKeyLineBreaks': { Enabled: true },
+        },
+      }
 
-      expect(nativeRuboCopLayout([source])).toEqual([undefined])
-      await expect(format(source)).rejects.toThrow(/could not settle.*Infinite loop detected/)
+      expect(nativeRuboCopLayout([source], options)).toEqual([undefined])
+      await expect(format(source, options)).rejects.toThrow(/could not settle.*Infinite loop detected/)
     },
     120_000,
   )

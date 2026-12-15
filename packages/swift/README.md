@@ -27,25 +27,36 @@ npm i @scalar/swift-fmt
 ```js
 import { format } from '@scalar/swift-fmt'
 
-await format('struct P{var x:Int\nvar y:Int}')
-// struct P {
-//   var x: Int
-//   var y: Int
+await format('func f(a:Int,b:Int)->Int{return a+b}')
+// func f(a: Int, b: Int) -> Int {
+//     return a + b
 // }
 ```
 
 Async because the first call decompresses the artifact, compiles it and boots
-the module — about 0.5s. That work is cached, so every later call is ~30ms.
+the module — about 0.45s. That work is cached, so a later call takes a few
+milliseconds for a short file and 79ms on average over the corpus below.
 
-Options are swift-format's own configuration keys, spelled the way a
-`.swift-format` file spells them — `{ lineLength }`, `{ indentation }`,
-`{ tabWidth }`, `{ respectsExistingLineBreaks }`, `{ rules }`, and the rest.
-Anything you leave out keeps swift-format's default, because the real
-`Configuration` type fills absent keys in itself.
+Options are SwiftFormat's own command-line options, and they are handed to the
+CLI's own argument parser, so each means what it means after `swiftformat`.
+The ones most projects set have fields — `{ swiftVersion }`, `{ languageMode }`,
+`{ indent }`, `{ maxWidth }` and the rule lists `{ rules }`, `{ enable }` and
+`{ disable }` — and `{ args }` takes any other option, spelled as on the
+command line. Anything you leave out keeps SwiftFormat's default.
 
 ```js
-await format(source, { lineLength: 120, indentation: { spaces: 4 } })
-await format(source, { rules: { OrderedImports: false } })
+await format(source, { swiftVersion: '6.2', indent: 2, maxWidth: 120 })
+await format(source, { disable: ['redundantSelf'], enable: ['isEmpty'] })
+await format(source, { args: ['--wrap-arguments', 'before-first'] })
+```
+
+A project's `.swiftformat` file goes in as `{ config }`, its text, read the way
+`--config` reads it; the other fields override it.
+
+```js
+import { readFileSync } from 'node:fs'
+
+await format(source, { config: readFileSync('.swiftformat', 'utf8') })
 ```
 
 ## Formatting without awaiting
@@ -86,14 +97,14 @@ await init({ url: '/assets/swift_fmt.wasm.br' })
 await format(source)
 ```
 
-Run it in a worker. Booting compiles 49.4 MB of wasm, which is a visibly frozen
+Run it in a worker. Booting compiles 47.2 MB of wasm, which is a visibly frozen
 tab if it happens on the main thread.
 
 This is the largest artifact in the repo by a wide margin. Load it behind an
 explicit user action rather than on page load, and give it a worker — `init`
 exists partly so that download can be scheduled deliberately.
 
-The browser reads the same brotli artifact as Node (12.5 MB over the wire) and
+The browser reads the same brotli artifact as Node (12.2 MB over the wire) and
 expands it with `DecompressionStream('brotli')` where the engine has it, or a
 208 KB wasm decoder where it does not — Chrome, today. Serving the artifact with
 `Content-Encoding: br`, or serving an uncompressed `.wasm`, skips the decoder
@@ -103,102 +114,92 @@ entirely:
 await init({ url: '/assets/swift_fmt.wasm', encoding: 'none' })
 ```
 
-## This is the real swift-format, and the output is exact
+## This is the real SwiftFormat, and the output is exact
 
-This is **actual [swift-format](https://github.com/swiftlang/swift-format)
-604.0.0** — the same version that ships with Swift 6.4, swift-syntax and all —
-compiled to WebAssembly by the official
+This is **actual [SwiftFormat](https://github.com/nicklockwood/SwiftFormat)
+0.64.7**, compiled to WebAssembly by the official
 [Swift SDK for WebAssembly](https://www.swift.org/documentation/articles/wasm-getting-started.html).
-It is not a reimplementation, so it does not drift.
+It is not a reimplementation, so it does not drift. It is the release
+[nishfmt](https://github.com/amritk/nishfmt) matches for Swift, so the two agree.
 
 `test/native-conformance.test.ts` asserts byte-identical output against a
-native `swift-format`, across structs, generics, closures, async/await,
-protocols, property wrappers, result builders, string interpolation and doc
-comments, in both the default configuration and a non-default one. That test
-*asserts* rather than reports: any divergence is a real bug. It skips cleanly
-when no native `swift-format` is around, so a toolchain-free checkout still
-passes.
+native `swiftformat` 0.64.7, over structs, generics, closures, async/await,
+protocols, property wrappers, result builders, string interpolation, imports and
+doc comments, under eight configurations: the defaults, a Swift version,
+indentation and width, tabs, an explicit rule list, rules that are off by
+default, a `.swiftformat` file with an override, and options passed as `args`.
+It compares refusals as well as successes. That test *asserts* rather than
+reports: any divergence is a real bug. It skips cleanly when no native
+`swiftformat` 0.64.7 is around, so a toolchain-free checkout still passes.
 
-Beyond the samples in that test, the build was checked against 689 real Swift
-files — the sources and tests of swift-format itself, plus swift-syntax,
-swift-argument-parser and swift-markdown — formatted by both the wasm build and
-the native CLI. All 689 came out byte-identical.
+The build was also checked against 1,552 real Swift files, 15.7 MB of source
+from SwiftFormat's own sources and tests, swift-format, swift-syntax,
+swift-argument-parser and swift-markdown. Every one came out byte-identical to
+the native binary, both with the defaults and with a Swift version, two-space
+indentation, a 100-column width and `--wrap-arguments before-first`.
 
-## `format()` wraps the library, because the CLI cannot be compiled
+**Upgrading from 0.3.** The package used to be Apple's
+[swift-format](https://github.com/swiftlang/swift-format) 604.0.0. SwiftFormat
+is a different tool with a different style — four-space indentation and no line
+length by default, among much else — so the same source formats differently,
+and the options are SwiftFormat's rather than swift-format's `Configuration`
+keys. To keep swift-format, stay on 0.3.
 
-swift-format's executable target imports Dispatch, and the WASI SDK ships no
-libdispatch, so `swift-format` itself does not build for wasm at all. What
-builds — cleanly — is the `SwiftFormat` library the CLI is a front end for.
+## `format()` is the CLI's stdin path
 
-That is a smaller gap than it sounds. `swift-format format <file>` resolves a
-configuration and then calls exactly one method,
-`SwiftFormatter.format(source:assumingFileURL:selection:to:)`, with no
-additional pipeline steps. (Contrast google-java-format, whose CLI runs three
-more passes after formatting.) So the wrapper is that call, and the output is
-the tool's.
+`swiftformat` reads files, standard input and its configuration on Dispatch
+queues, and the WASI SDK ships no libdispatch, so the CLI does not build for
+wasm as it is. The build applies a patch,
+[`build/swift_fmt/swiftformat-wasi.patch`](../../build/swift_fmt/swiftformat-wasi.patch),
+that gates that code behind `canImport(Dispatch)`, and adds one function that
+runs what `swiftformat stdin <options>` runs for the source it is handed: the
+CLI's argument parser, its `--config` reader, its options, and its
+`applyRules`. The rules then run in place rather than on a queue, in the same
+order. The one thing that cannot carry over is the per-rule `--timeout`, which
+needs a second thread to time a rule out from; here a rule runs to completion.
 
-**The one behaviour left out is configuration discovery.** The CLI walks up the
-filesystem looking for a `.swift-format` file. There is no filesystem here to
-walk, so if your project has one, read it and pass it in:
-
-```js
-import { readFileSync } from 'node:fs'
-
-const config = JSON.parse(readFileSync('.swift-format', 'utf8'))
-await format(source, config)
-```
+**The behaviour left out is configuration discovery.** For each file, the CLI
+looks for `.swiftformat` and `.swift-version` files in the directories above
+it. There is no file system here to search, so pass your project's
+configuration in, as `{ config }` and `{ swiftVersion }`. On standard input the
+CLI does not search either, unless it is given `--stdin-path`; that is the
+invocation this package matches.
 
 Worth knowing if you compare this package against your project's CLI output and
 see a difference: check that both are using the same configuration before
-concluding anything. A `.swift-format` the CLI silently picked up is by far the
-likeliest explanation.
+concluding anything. A `.swiftformat` or `.swift-version` the CLI silently
+picked up is by far the likeliest explanation.
 
 ## How it is built, and two things that bite
 
-It ships as a 13MB `swift_fmt.wasm.br` — 51MB of wasm, brotli-compressed —
-built by [`build/swift_fmt/build.sh`](../../build/swift_fmt/build.sh). It is
-committed, so a fresh clone needs nothing extra; `bun run swift:build` rebuilds
-it. The build downloads its own Swift toolchain and Swift SDK, so neither tests
-nor consumers ever need one.
-
-It is larger than the other packages here (Ruby 3.8MB, Java 4.4MB) and that is
-mostly swift-syntax, which is a full Swift parser. `-Osize` and `wasm-opt -Oz`
-were both tried; neither moved the compressed size by more than 60KB. So it is
-built for speed instead, with `-O` and `wasm-opt -O3`: formatting 1,296 files of
-real Swift (12.4MB of source, from swift-format, swift-syntax, swift-markdown and
-swift-argument-parser) in one process takes 27.1s rather than the 33.7s it took
-under `-Osize`, for 60KB more over the wire and byte-identical output.
+It ships as a 12.2 MB `swift_fmt.wasm.br`, built by
+[`build/swift_fmt/build.sh`](../../build/swift_fmt/build.sh). It is committed,
+so a fresh clone needs nothing extra; `bun run swift:build` rebuilds it. The
+build downloads its own Swift toolchain and Swift SDK, so neither tests nor
+consumers ever need one. It is built for speed, with `-O` and `wasm-opt -O3`,
+because almost all of a format's time is spent inside SwiftFormat.
 
 Two things about the build are load-bearing rather than incidental:
 
-**The default wasm stack overflows on ordinary Swift.** swift-syntax's own
-`UnicodeScalarExtensions.swift` is 10KB and chains about 70 `||` operators into
-a single expression; walking a tree that deep traps with `memory access out of
-bounds`. The build links with `-z stack-size=16777216`. Without it the artifact
-looks fine until it meets a real file.
+**The default wasm stack is too small.** It is 64KB, and SwiftFormat's rules
+recurse into nested scopes and expressions, so deeply nested source traps with
+`memory access out of bounds`. The build links with `-z stack-size=16777216`.
+With it, an expression nested 5,000 parentheses deep formats as it does
+natively; at 10,000 the wasm traps where the native binary does not.
 
 **The SDK has to be named by id, not by triple.** The normal and embedded Swift
 SDKs both declare `wasm32-unknown-wasip1`, so passing the triple is ambiguous
-and resolves to the embedded one — which fails deep inside swift-syntax with
-`conformance of 'AnyKeyPath' to 'Equatable' is unavailable: unavailable in
-embedded Swift`.
+and resolves to the embedded one, which has no Foundation and cannot build
+SwiftFormat.
 
-## The module is a reactor, and it does not leak
+## The module is a reactor
 
 The artifact is a WASI *reactor*: it is instantiated once and its `run` export
-is called per format, rather than being re-instantiated for each one. Over a
-442-file corpus that measured 2.5x faster (31ms vs 79ms per file) with
-byte-identical output.
+is called per format, rather than being re-instantiated for each one.
 
-Unlike the Ruby package's VM, which leaks about 74MB per 23KB of input and has
-to be recycled before it hits the wasm32 boundary, this one is flat: 54MB after
-boot, 75MB after the first hundred files, and still 75MB after 7.2MB of
-cumulative input. There is nothing to recycle.
-
-The one case that does drop the instance is a trap. A trap leaves the Swift
-runtime mid-call with no way to unwind, so the cached instance is discarded and
-the next call boots a fresh one — a crash costs an instantiate, not a
-process.
+The one case that drops the instance is a trap. A trap leaves the Swift runtime
+mid-call with no way to unwind, so the cached instance is discarded and the
+next call boots a fresh one — a crash costs an instantiate, not a process.
 
 ## Community
 
@@ -206,9 +207,9 @@ We are API nerds. You too? Let's chat on Discord: <https://discord.gg/scalar>
 
 ## License
 
-MIT for this package's own source. The artifact embeds swift-format, the Swift
-standard library and Foundation, all Apache-2.0 with the Runtime Library
-Exception, plus swift-cmark under BSD-2-Clause. All permissive; see
+MIT for this package's own source. The artifact embeds SwiftFormat, under MIT,
+and the Swift standard library and Foundation, Apache-2.0 with the Runtime
+Library Exception. All permissive; see
 [`licenses/NOTICE.md`](./licenses/NOTICE.md).
 
 Unlike the Java package, there is no redistribution restriction here — the whole

@@ -1,7 +1,7 @@
 /**
  * The google-java-format release this package carries.
  *
- * It is here because "exact against google-java-format 1.36.1" is a claim about
+ * It is here because "exact against google-java-format 2.0.0" is a claim about
  * a named version, and a consumer that re-checks its own bytes with the native
  * jar has to install the same one. Without this they hardcode the number beside
  * their pin of this package, and the two drift the first time either moves.
@@ -10,4 +10,4 @@
  * actually compiled from; this restates it, and version.test.ts reads the script
  * and fails if the two disagree.
  */
-export const googleJavaFormatVersion = '1.36.1'
+export const googleJavaFormatVersion = '2.0.0'

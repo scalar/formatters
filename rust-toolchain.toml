@@ -8,7 +8,7 @@
 # build/rust_fmt/build.sh in the same change - `rustc +<channel> -vV` prints
 # both - and rebuild both artifacts.
 [toolchain]
-channel = "1.99.1"
+channel = "1.100.1"
 profile = "minimal"
 # rustc-dev, llvm-tools and rust-src are for build/rust_fmt, and rustfmt is
 # the native binary packages/rust/test/native-conformance.test.ts compares the

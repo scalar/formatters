@@ -110,8 +110,8 @@ await init({ url: '/assets/rust_fmt.wasm', encoding: 'none' })
 This is **actual [rustfmt](https://github.com/rust-lang/rustfmt)**, the same
 build that ships with a stable Rust release, compiled to WebAssembly. It is not a
 reimplementation, so it does not drift. The release is the one pinned in the
-repo's [`rust-toolchain.toml`](../../rust-toolchain.toml), currently Rust 1.99.1
-with rustfmt 1.10.0, so `cargo fmt` on that stable toolchain gives the same
+repo's [`rust-toolchain.toml`](../../rust-toolchain.toml), currently Rust 1.100.1
+with rustfmt 1.11.0, so `cargo fmt` on that stable toolchain gives the same
 output.
 
 `test/native-conformance.test.ts` asserts byte-identical output against a native
@@ -133,7 +133,7 @@ changes between versions, so a `rustfmt` from another toolchain is skipped
 rather than compared — comparing it would fail for the wrong reason. To run it:
 
 ```bash
-RUSTFMT=$(rustup which --toolchain 1.99.1 rustfmt) bun test packages/rust
+RUSTFMT=$(rustup which --toolchain 1.100.1 rustfmt) bun test packages/rust
 ```
 
 ## The one behaviour left out is configuration discovery
