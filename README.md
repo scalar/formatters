@@ -56,8 +56,9 @@ above. They are **exact by test** instead: each has a conformance test that runs
 the real tool and asserts byte-identical output, over its samples and over any
 corpus it is given.
 
-- Ruby runs [rbcop](https://github.com/costajohnt/rbcop), RuboCop 1.92.2
-  reimplemented in Rust, held to the real `rubocop` 1.92.2 at two line widths.
+- Ruby runs [rbcop](https://github.com/costajohnt/rbcop), RuboCop reimplemented
+  in Rust with its Layout cops patched to 1.92.3, held to the real `rubocop`
+  1.92.3 at two line widths.
   Corpus runs have found three rbcop bugs, each fixed and pinned by a sample —
   [details below](#ruby).
 - Kotlin runs [ktrs](https://github.com/Hexay/ktrs), ktfmt reimplemented in
@@ -209,7 +210,8 @@ does not cover.
 
 See [`packages/ruby`](packages/ruby). It is `rubocop --autocorrect --only Layout`
 and nothing else, through [rbcop](https://github.com/costajohnt/rbcop): RuboCop
-1.92.2 reimplemented in Rust on Prism and compiled to a WASI reactor by
+reimplemented in Rust on Prism, its Layout cops patched from 1.92.2 to 1.92.3,
+and compiled to a WASI reactor by
 [`build/rbcop_fmt/build.sh`](build/rbcop_fmt/build.sh). One 2.2 MB artifact,
 ~2.5 ms a file at the median, and a boot that is synchronous under Node, so `formatSync` needs
 no `init()` there.
@@ -224,13 +226,13 @@ so a long string literal or constant assignment stays long.
 
 That makes it the one reimplementation in this repo, so it is held to the
 exactness rule the only way a reimplementation can be: a conformance test runs
-the real `RuboCop::CLI`, pinned to the four gem versions rbcop's own parity
-gates ran against, over the same raw input, and asserts byte-identity at the
+the real `RuboCop::CLI`, pinned to RuboCop 1.92.3 and the rubocop-ast, parser
+and prism versions rbcop's own parity gates ran against, over the same raw input, and asserts byte-identity at the
 default width and at 80 - and, where RuboCop gives up on a file, that the
 package rejects it. Corpus runs have found three rbcop bugs, each fixed and
 pinned by a sample: the wrapped operand of `/regex/ =~ x`, a `case/in` guard
 continued over lines, and a guard clause sharing its line inside
-`begin … end`.
+`begin … end`, which RuboCop 1.92.3 now leaves alone too.
 
 The package used to run a reprinter on CRuby compiled to wasm before this pass.
 It went in 0.9, with the 5.7 MB artifact, the VM's ~330 MB of linear memory and

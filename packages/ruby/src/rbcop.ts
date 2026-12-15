@@ -72,8 +72,8 @@ const importsFor = (wasi: WASI): { wasi_snapshot_preview1: WASI['wasiImport'] } 
 /**
  * Builds the boot pair for rbcop, the RuboCop Layout pass.
  *
- * rbcop is RuboCop 1.92.2 reimplemented in Rust and compiled to a WASI reactor
- * (see build/rbcop_fmt). One instance is booted and reused: it keeps every
+ * rbcop is RuboCop reimplemented in Rust, its Layout cops patched to 1.92.3,
+ * and compiled to a WASI reactor (see build/rbcop_fmt). One instance is booted and reused: it keeps every
  * config it has resolved, and resolving one - merging it over RuboCop's own
  * default.yml - is ~30x what a Layout pass on a typical file costs.
  *

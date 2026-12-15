@@ -158,13 +158,14 @@ toolchain-free checkout still passes.
 
 ### `@scalar/ruby-fmt` (`packages/ruby`)
 
-Reference: **`rubocop --autocorrect --only Layout`** (RuboCop 1.92.2). Status:
+Reference: **`rubocop --autocorrect --only Layout`** (RuboCop 1.92.3). Status:
 **exact by test**, because it is a reimplementation.
 
 One wasm artifact, `rbcop_fmt.wasm.br`:
 [rbcop](https://github.com/costajohnt/rbcop), RuboCop 1.92.2 reimplemented in
 Rust on Prism, built by `build/rbcop_fmt/build.sh` as a WASI reactor from
-upstream at a pinned commit, with `rbcop-wasm.patch` on top.
+upstream at a pinned commit, with `rbcop-wasm.patch` on top and
+`rbcop-rubocop-1.92.3.patch`, which ports RuboCop 1.92.3's Layout changes.
 
 **It corrects Layout within the line structure it is handed; it does not
 reprint.** That is the whole of what RuboCop's Layout department does, and it
@@ -188,9 +189,11 @@ versions rbcop's own parity gates ran against), over the same raw input with the
 same config, and asserts byte-identity at the default width and at 80 - over its
 samples and over any corpus named by `RUBY_FMT_CONFORMANCE_CORPUS`. Where RuboCop
 reports an infinite loop and gives up on a file, the package has to reject it.
-Corpus runs found three rbcop bugs; two are fixed by `rbcop-wasm.patch` and one
-upstream. Bump `RBCOP_COMMIT` only with a corpus run, and move the oracle pins
-with it.
+Corpus runs found three rbcop bugs: one is fixed by `rbcop-wasm.patch`, one
+upstream, and the third went away when RuboCop 1.92.3 stopped flagging the
+guard clause it was about. Bump `RBCOP_COMMIT` only with a corpus run, and move
+the oracle pins with it; drop `rbcop-rubocop-1.92.3.patch` once the pinned rbcop
+targets 1.92.3.
 
 **`printWidth` is `Layout/LineLength`'s `Max`, defaulting to 120,** RuboCop's
 own default, so that the no-options output is stock RuboCop's. `rubocopConfig`

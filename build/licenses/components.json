@@ -11,7 +11,7 @@
     {
       "artifact": "rbcop_fmt.wasm",
       "name": "RuboCop",
-      "version": "1.92.2",
+      "version": "1.92.3",
       "license": "MIT",
       "text": "rbcop:config/LICENSE",
       "note": "rbcop ports RuboCop's cops and compiles in its config/default.yml and config/obsoletion.yml."

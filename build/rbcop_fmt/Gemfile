@@ -7,14 +7,16 @@ source "https://rubygems.org"
 # test/rubocop-conformance.test.ts does that against exactly these gems. CI
 # installs them from here.
 #
-# They are the versions rbcop's own parity gates ran against: `rbcop -V`
-# reports RuboCop 1.92.2 using rubocop-ast 1.50.0, Parser 3.3.12.0 and Prism
-# 1.9.0. All four are load-bearing. RuboCop's Layout output changes between
-# releases, rubocop-ast decides which parser produces the token stream the
-# Layout cops see, and the package's TargetRubyVersion (3.4) puts RuboCop on
-# Prism. Move them only with rbcop: when RBCOP_COMMIT in build.sh moves to an
-# rbcop targeting a newer RuboCop, these move to what it reports.
-gem "rubocop", "1.92.2"
+# rubocop-ast, Parser and Prism are the versions rbcop's own parity gates ran
+# against: `rbcop -V` reports RuboCop 1.92.2 using rubocop-ast 1.50.0, Parser
+# 3.3.12.0 and Prism 1.9.0. RuboCop is 1.92.3, the release whose Layout cops
+# build.sh's rbcop-rubocop-1.92.3.patch ports; 1.92.3 accepts the same three.
+# All four are load-bearing. RuboCop's Layout output changes between releases,
+# rubocop-ast decides which parser produces the token stream the Layout cops
+# see, and the package's TargetRubyVersion (3.4) puts RuboCop on Prism. Move
+# them only with rbcop: when RBCOP_COMMIT in build.sh moves to an rbcop
+# targeting a newer RuboCop, these move to what it reports.
+gem "rubocop", "1.92.3"
 gem "rubocop-ast", "1.50.0"
 gem "parser", "3.3.12.0"
 gem "prism", "1.9.0"

@@ -1,0 +1,1552 @@
+diff --git a/src/autocorrect/registry.tsv b/src/autocorrect/registry.tsv
+index 62e361f7..3c373dd4 100644
+--- a/src/autocorrect/registry.tsv
++++ b/src/autocorrect/registry.tsv
+@@ -21,9 +21,9 @@ Layout/ArrayAlignment
+ Layout/AssignmentIndentation
+ Layout/BeginEndAlignment
+ Layout/BlockAlignment
+-Layout/BlockEndNewline
++Layout/BlockEndNewline	Lint/AmbiguousBlockAssociation	Style/MethodCallWithArgsParentheses	Style/NestedParenthesizedCalls	Style/TrailingCommaInArguments	Style/TrailingCommaInArrayLiteral	Style/TrailingCommaInHashLiteral
+ Layout/CaseIndentation
+-Layout/ClassStructure	Layout/EmptyLines	Layout/EmptyLinesAroundAccessModifier	Layout/EmptyLinesAroundClassBody
++Layout/ClassStructure	Layout/EmptyLines	Layout/EmptyLinesAroundAccessModifier	Layout/EmptyLinesAroundClassBody	Style/AccessModifierDeclarations	Style/BisectedAttrAccessor	Style/RedundantInitialize
+ Layout/ClosingHeredocIndentation
+ Layout/ClosingParenthesisIndentation
+ Layout/CommentIndentation
+@@ -59,7 +59,7 @@ Layout/FirstMethodArgumentLineBreak	Style/MethodCallWithArgsParentheses
+ Layout/FirstMethodParameterLineBreak	Style/MethodDefParentheses
+ Layout/FirstParameterIndentation
+ Layout/HashAlignment
+-Layout/HeredocArgumentClosingParenthesis	Layout/MultilineMethodCallBraceLayout	Style/TrailingCommaInArguments
++Layout/HeredocArgumentClosingParenthesis	Layout/MultilineMethodCallBraceLayout	Style/RaiseArgs	Style/TrailingCommaInArguments
+ Layout/HeredocIndentation
+ Layout/IndentationConsistency
+ Layout/IndentationStyle
+@@ -71,22 +71,22 @@ Layout/LineContinuationLeadingSpace	Style/StringLiterals
+ Layout/LineContinuationSpacing
+ Layout/LineEndStringConcatenationIndentation
+ Layout/LineLength	Style/MethodCallWithArgsParentheses	Style/MethodDefParentheses
+-Layout/MultilineArrayBraceLayout	Layout/MultilineHashBraceLayout	Layout/MultilineMethodCallBraceLayout	Style/ConcatArrayLiterals
++Layout/MultilineArrayBraceLayout	Layout/MultilineHashBraceLayout	Layout/MultilineMethodCallBraceLayout	Style/ConcatArrayLiterals	Style/MethodCallWithArgsParentheses
+ Layout/MultilineArrayLineBreaks
+ Layout/MultilineAssignmentLayout
+ Layout/MultilineBlockLayout	Style/HashEachMethods	Style/ItBlockParameter	Style/Lambda
+-Layout/MultilineHashBraceLayout	Layout/MultilineMethodCallBraceLayout	Style/HashAsLastArrayItem	Style/RedundantDoubleSplatHashBraces
++Layout/MultilineHashBraceLayout	Layout/MultilineMethodCallBraceLayout	Style/HashAsLastArrayItem	Style/RedundantDoubleSplatHashBraces	Style/MethodCallWithArgsParentheses
+ Layout/MultilineHashKeyLineBreaks
+ Layout/MultilineMethodArgumentLineBreaks
+ Layout/MultilineMethodCallBraceLayout	Style/MethodCallWithArgsParentheses
+ Layout/MultilineMethodCallIndentation
+-Layout/MultilineMethodDefinitionBraceLayout	Style/MultilineMethodSignature
++Layout/MultilineMethodDefinitionBraceLayout	Style/MethodDefParentheses	Style/MultilineMethodSignature
+ Layout/MultilineMethodParameterLineBreaks
+ Layout/MultilineOperationIndentation
+ Layout/ParameterAlignment
+ Layout/RedundantLineBreak
+ Layout/RescueEnsureAlignment
+-Layout/SingleLineBlockChain	Style/FloatDivision	Style/MapToHash	Style/MapToSet	Style/NilComparison	Style/RedundantSort
++Layout/SingleLineBlockChain	Style/CollectionQuerying	Style/FloatDivision	Style/HashTransformKeys	Style/HashTransformValues	Style/MapToHash	Style/MapToSet	Style/NilComparison	Style/RedundantFilterChain	Style/RedundantSort
+ Layout/SpaceAfterColon
+ Layout/SpaceAfterComma
+ Layout/SpaceAfterMethodName
+diff --git a/src/cop.rs b/src/cop.rs
+index 6db5e3e7..c824d70d 100644
+--- a/src/cop.rs
++++ b/src/cop.rs
+@@ -189,6 +189,11 @@ impl Cx<'_, '_> {
+         self.push(start, end, message.into(), correctable, false);
+     }
+ 
++    /// Base#enabled_lines?: no directive suppresses this cop on the range's lines.
++    pub fn enabled_lines(&self, start: usize, end: usize) -> bool {
++        !self.suppressed(start, end)
++    }
++
+     fn suppressed(&self, start: usize, end: usize) -> bool {
+         crate::directives::suppressed(&self.facts.disabled, self.cop, self.src.line_of(start), self.src.line_of(end))
+     }
+diff --git a/src/cops/layout/access_modifier_indentation.rs b/src/cops/layout/access_modifier_indentation.rs
+index aca07cca..925872d3 100644
+--- a/src/cops/layout/access_modifier_indentation.rs
++++ b/src/cops/layout/access_modifier_indentation.rs
+@@ -30,18 +30,19 @@ impl Cop for AccessModifierIndentation {
+     }
+ 
+     fn on_node(&self, cx: &mut Cx, node: &Node) {
+-        let (body, start, end_loc) = match kind::of(node) {
++        // indentation_base_range (1.92.3): the `class`/`module` keyword, or a block's `end`.
++        let (body, start, base_loc) = match kind::of(node) {
+             kind::CLASS_NODE => {
+                 let n = node.as_class_node().unwrap();
+-                (n.body(), node.location().start_offset(), n.end_keyword_loc())
++                (n.body(), node.location().start_offset(), n.class_keyword_loc())
+             }
+             kind::MODULE_NODE => {
+                 let n = node.as_module_node().unwrap();
+-                (n.body(), node.location().start_offset(), n.end_keyword_loc())
++                (n.body(), node.location().start_offset(), n.module_keyword_loc())
+             }
+             kind::SINGLETON_CLASS_NODE => {
+                 let n = node.as_singleton_class_node().unwrap();
+-                (n.body(), node.location().start_offset(), n.end_keyword_loc())
++                (n.body(), node.location().start_offset(), n.class_keyword_loc())
+             }
+             kind::BLOCK_NODE => {
+                 let n = node.as_block_node().unwrap();
+@@ -80,7 +81,7 @@ impl Cop for AccessModifierIndentation {
+         let src = cx.src;
+         let style = cx.cfg.str("EnforcedStyle").unwrap_or("indent").to_string();
+         let expected = if style == "outdent" { 0 } else { helpers::alignment::configured_indentation_width(cx) };
+-        let end_col = effective_column(src, end_loc.start_offset());
++        let end_col = effective_column(src, base_loc.start_offset());
+         let node_line = src.line_of(start);
+         let label = if style == "outdent" { "Outdent" } else { "Indent" };
+         let set = helpers::alignment_corrector::Settings::of(cx);
+diff --git a/src/cops/layout/block_end_newline.rs b/src/cops/layout/block_end_newline.rs
+index 7c208d61..fef3e59c 100644
+--- a/src/cops/layout/block_end_newline.rs
++++ b/src/cops/layout/block_end_newline.rs
+@@ -1,4 +1,6 @@
+ use crate::prelude::*;
++use crate::source::Source;
++use ruby_prism::{Location, Visit};
+ 
+ pub const NAME: &str = "Layout/BlockEndNewline";
+ pub static COP: BlockEndNewline = BlockEndNewline;
+@@ -27,6 +29,51 @@ fn last_heredoc_end(body: Option<&Node>) -> Option<(usize, usize)> {
+     None
+ }
+ 
++/// A block's or lambda's body, parameters, opening and closing.
++fn parts<'pr>(node: &Node<'pr>) -> Option<(Option<Node<'pr>>, Option<Node<'pr>>, Location<'pr>, Location<'pr>)> {
++    if let Some(b) = node.as_block_node() {
++        return Some((b.body(), b.parameters(), b.opening_loc(), b.closing_loc()));
++    }
++    let l = node.as_lambda_node()?;
++    Some((l.body(), l.parameters(), l.opening_loc(), l.closing_loc()))
++}
++
++/// `heredoc_argument_after_block_end(node)` (1.92.3): the last heredoc argument of the body when
++/// its terminator comes after the closing brace.
++fn heredoc_argument_after_block_end(body: Option<&Node>, closing: usize) -> Option<(usize, usize)> {
++    last_heredoc_end(body).filter(|&(hs, _)| hs > closing)
++}
++
++/// `overlaps_inner_heredoc_correction?` (1.92.3): a block inside this one, closing on its closing
++/// line, that is itself corrected below a heredoc.
++fn overlaps_inner_heredoc_correction(src: &Source, node: &Node, close_line: usize) -> bool {
++    struct Find<'a> {
++        src: &'a Source<'a>,
++        close_line: usize,
++        root: (usize, usize),
++        found: bool,
++    }
++    impl<'pr> Visit<'pr> for Find<'_> {
++        fn visit_branch_node_enter(&mut self, d: Node<'pr>) {
++            let l = d.location();
++            if self.found || (l.start_offset(), l.end_offset()) == self.root {
++                return;
++            }
++            let Some((body, _, opening, closing)) = parts(&d) else { return };
++            let end = closing.start_offset();
++            // heredoc_correction?
++            self.found = self.src.line_of(end) == self.close_line
++                && self.src.line_of(opening.start_offset()) != self.src.line_of(end)
++                && !helpers::alignment::begins_its_line(self.src, end)
++                && heredoc_argument_after_block_end(body.as_ref(), end).is_some();
++        }
++    }
++    let l = node.location();
++    let mut f = Find { src, close_line, root: (l.start_offset(), l.end_offset()), found: false };
++    f.visit(node);
++    f.found
++}
++
+ impl Cop for BlockEndNewline {
+     fn correctable(&self) -> bool {
+         true
+@@ -37,12 +84,7 @@ impl Cop for BlockEndNewline {
+     }
+ 
+     fn on_node(&self, cx: &mut Cx, node: &Node) {
+-        let (body, params, opening, closing) = if let Some(b) = node.as_block_node() {
+-            (b.body(), b.parameters(), b.opening_loc(), b.closing_loc())
+-        } else {
+-            let l = node.as_lambda_node().unwrap();
+-            (l.body(), l.parameters(), l.opening_loc(), l.closing_loc())
+-        };
++        let Some((body, params, opening, closing)) = parts(node) else { return };
+         let src = cx.src;
+         // BlockNode#single_line?: `{`/`do` and `}`/`end` on one line.
+         let start = opening.start_offset();
+@@ -62,15 +104,31 @@ impl Cop for BlockEndNewline {
+         let line = src.line_of(end);
+         let column = src.column(end) + 1;
+         let close_end = closing.end_offset();
+-        let replacement = format!("\n{}", src.slice(last_end, close_end).trim_start());
+-        let heredoc = last_heredoc_end(body.as_ref());
+         let msg = format!("Expression at {line}, {column} should be on its own line.");
+-        cx.add_fix(end, close_end, msg, |c| match heredoc {
++        if overlaps_inner_heredoc_correction(src, node, line) {
++            cx.add_fix(end, close_end, msg, |_| {});
++            return;
++        }
++        match heredoc_argument_after_block_end(body.as_ref(), end) {
+             Some((hs, he)) => {
+-                c.remove(last_end, close_end);
+-                c.insert_after(hs, he, &replacement);
++                // correct_with_heredoc: the code up to a trailing comment (or the line's end) moves.
++                let code_end = match src.comment_on_line(line) {
++                    Some(c) => last_end + src.slice(last_end, c.start).trim_end().len(),
++                    None => {
++                        let ls = src.line_start(line);
++                        ls + src.text[ls..].find('\n').unwrap_or(src.text.len() - ls)
++                    }
++                };
++                let replacement = format!("\n{}", src.slice(last_end, code_end).trim());
++                cx.add_fix(end, close_end, msg, |c| {
++                    c.remove(last_end, code_end);
++                    c.insert_after(hs, he, &replacement);
++                });
+             }
+-            None => c.replace(last_end, close_end, &replacement),
+-        });
++            None => {
++                let replacement = format!("\n{}", src.slice(last_end, close_end).trim_start());
++                cx.add_fix(end, close_end, msg, |c| c.replace(last_end, close_end, &replacement));
++            }
++        }
+     }
+ }
+diff --git a/src/cops/layout/class_structure.rs b/src/cops/layout/class_structure.rs
+index 1a165151..46a717fd 100644
+--- a/src/cops/layout/class_structure.rs
++++ b/src/cops/layout/class_structure.rs
+@@ -334,6 +334,92 @@ fn range_with_comment(src: &Source, node: &Node) -> Option<(usize, usize)> {
+     Some((begin, end))
+ }
+ 
++/// `String#blank?` of a 1-based source line; a line past the end counts as blank.
++fn line_blank(src: &Source, line: usize) -> bool {
++    line.checked_sub(1)
++        .and_then(|i| src.lines.get(i))
++        .is_none_or(|l| l.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r', '\0']).is_empty())
++}
++
++/// `whole_line_comment_at_line?`: the line starts, after whitespace, with `#`.
++fn whole_line_comment(src: &Source, line: usize) -> bool {
++    line.checked_sub(1)
++        .and_then(|i| src.lines.get(i))
++        .is_some_and(|l| l.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']).starts_with('#'))
++}
++
++/// `vacated_range` (1.92.3) for a collapsing node: the removal also takes the blank lines above
++/// it, starting at the line break that ends the last non-blank line before them.
++fn vacated_range(src: &Source, r: (usize, usize)) -> (usize, usize) {
++    // range.first_line: the range starts on the line break ending the line above the node.
++    let mut line = src.line_of(r.0);
++    while line > 1 && line_blank(src, line) {
++        line -= 1;
++    }
++    let ls = src.line_start(line);
++    (ls + src.text[ls..].find('\n').unwrap_or(src.text.len() - ls), r.1)
++}
++
++/// `collapsing_nodes` (1.92.3): the moved elements whose removal takes the blank lines above
++/// them, as `(body, index)`. An offense disabled by a directive moves nothing; an insertion
++/// anchor keeps its blanks; so does the separator of each run of moved siblings.
++fn collapsing_nodes(cx: &Cx, bodies: &mut [Body], out: &[(usize, usize, String)]) -> HashSet<(usize, usize)> {
++    let src = cx.src;
++    let mut moved: Vec<(usize, usize)> = Vec::new();
++    let mut anchors: HashSet<(usize, usize)> = HashSet::new();
++    for &(bi, i, _) in out {
++        let body = &mut bodies[bi];
++        let loc = body.sibs[i].location();
++        if !cx.enabled_lines(loc.start_offset(), loc.end_offset()) || body.dynamic[i] {
++            continue;
++        }
++        let Some(anchor) = body.insertion_anchor(i) else { continue };
++        anchors.insert((bi, anchor));
++        for j in body.movable_group(i) {
++            if !moved.contains(&(bi, j)) {
++                moved.push((bi, j));
++            }
++        }
++    }
++    let begin = |bi: usize, j: usize| bodies[bi].sibs[j].location().start_offset();
++    let ranges = |bi: usize, j: usize| range_with_comment(src, &bodies[bi].sibs[j]);
++    // end_position_for's line, and the first line of source_range_with_comment (the line above
++    // the node or its comment).
++    let end_line = |bi: usize, j: usize| ranges(bi, j).map(|r| src.line_of(r.1));
++    let first_line = |bi: usize, j: usize| ranges(bi, j).map(|r| src.line_of(r.0));
++    // moved_runs: in source order, siblings with only blank lines between them.
++    let mut sorted = moved.clone();
++    sorted.sort_by_key(|&(bi, j)| begin(bi, j));
++    let mut runs: Vec<Vec<(usize, usize)>> = Vec::new();
++    for &(bi, j) in &sorted {
++        if let Some(run) = runs.last_mut()
++            && let Some(&(pb, pj)) = run.last()
++            && pb == bi
++            && pj + 1 == j
++            && let (Some(from), Some(above)) = (end_line(pb, pj), first_line(bi, j))
++            // blank_between?: lines after the first's end through the line before the second's
++            // comment-inclusive start.
++            && (from + 1..=above).all(|l| line_blank(src, l))
++        {
++            run.push((bi, j));
++            continue;
++        }
++        runs.push(vec![(bi, j)]);
++    }
++    let mut separators: HashSet<(usize, usize)> = HashSet::new();
++    for run in &runs {
++        let Some(&(bi, j)) = run.last() else { continue };
++        // directly_followed?: the next line holds a remaining element or a comment.
++        let Some(line) = end_line(bi, j).map(|l| l + 1) else { continue };
++        let followed = !line_blank(src, line) && (j + 1 < bodies[bi].sibs.len() || whole_line_comment(src, line));
++        if followed && let Some(&sep) = run.iter().find(|&&(b, k)| first_line(b, k).is_some_and(|l| line_blank(src, l)))
++        {
++            separators.insert(sep);
++        }
++    }
++    moved.into_iter().filter(|n| !anchors.contains(n) && !separators.contains(n)).collect()
++}
++
+ impl Cop for ClassStructure {
+     fn correctable(&self) -> bool {
+         true
+@@ -394,10 +480,12 @@ impl Cop for ClassStructure {
+         }
+ 
+         let src = cx.src;
++        let collapsing = collapsing_nodes(cx, &mut bodies, &out);
+         // Registered in reverse source order, like RuboCop.
+         for (bi, i, msg) in out.into_iter().rev() {
+             let body = &mut bodies[bi];
+-            let mut edits: Vec<((usize, usize), (usize, usize))> = Vec::new();
++            // (anchor range, moved range, removed range)
++            let mut edits: Vec<[(usize, usize); 3]> = Vec::new();
+             if !body.dynamic[i]
+                 && let Some(anchor) = body.insertion_anchor(i)
+             {
+@@ -406,14 +494,15 @@ impl Cop for ClassStructure {
+                 let Some(anchor_range) = range_with_comment(src, &body.sibs[anchor]) else { return };
+                 for j in body.movable_group(i).into_iter().rev() {
+                     let Some(r) = range_with_comment(src, &body.sibs[j]) else { return };
+-                    edits.push((anchor_range, r));
++                    let removed = if collapsing.contains(&(bi, j)) { vacated_range(src, r) } else { r };
++                    edits.push([anchor_range, r, removed]);
+                 }
+             }
+             let loc = body.sibs[i].location();
+             cx.add_fix(loc.start_offset(), loc.end_offset(), msg, |c| {
+-                for (anchor, r) in edits {
++                for [anchor, r, removed] in edits {
+                     c.insert_before(anchor.0, anchor.1, &src.text[r.0..r.1]);
+-                    c.remove(r.0, r.1);
++                    c.remove(removed.0, removed.1);
+                 }
+             });
+         }
+diff --git a/src/cops/layout/def_end_alignment.rs b/src/cops/layout/def_end_alignment.rs
+index 95883d7f..bc7bc43f 100644
+--- a/src/cops/layout/def_end_alignment.rs
++++ b/src/cops/layout/def_end_alignment.rs
+@@ -24,13 +24,6 @@ fn def_modifier<'pr>(node: &Node<'pr>) -> Option<DefNode<'pr>> {
+     }
+ }
+ 
+-/// The send in a def-modifier chain whose argument is the def.
+-fn innermost_modifier<'pr>(node: &Node<'pr>) -> Option<ruby_prism::CallNode<'pr>> {
+-    let call = node.as_call_node()?;
+-    let arg = send_args(&call).into_iter().next()?;
+-    if arg.as_def_node().is_some() { Some(call) } else { innermost_modifier(&arg) }
+-}
+-
+ impl Cop for DefEndAlignment {
+     fn correctable(&self) -> bool {
+         true
+@@ -70,19 +63,26 @@ impl Cop for DefEndAlignment {
+             ignored.insert(start);
+         }
+         let Some(end) = def.end_keyword_loc() else { return };
+-        // autocorrect aligns with the def, or in start_of_line style with its parent send.
+-        let n = cx.ancestors.len();
+-        let parent_send = if kind::of(node) == kind::CALL_NODE {
+-            // the def's parent is the innermost modifier send of the chain
+-            innermost_modifier(node).map(|c| c.location().start_offset())
+-        } else if n >= 2 && kind::of(&cx.ancestors[n - 1]) == kind::ARGUMENTS_NODE {
+-            cx.ancestors[n - 2].as_call_node().filter(|c| !is_csend(c)).map(|c| c.location().start_offset())
++        // autocorrect (1.92.3): in start_of_line style, align with the outermost send of the
++        // def's modifier chain (`outermost_def_modifier`), else with the def. A send that is not
++        // a modifier of this def, such as one with a receiver, is not aligned with.
++        let align = if style != "start_of_line" {
++            start
++        } else if kind::of(node) == kind::CALL_NODE {
++            // Outer modifiers are visited first and ignore the def, so this send is the outermost.
++            node.location().start_offset()
+         } else {
+-            None
+-        };
+-        let align = match parent_send {
+-            Some(p) if style == "start_of_line" => p,
+-            _ => start,
++            let mut align = start;
++            let mut i = cx.ancestors.len();
++            while i >= 2 && kind::of(&cx.ancestors[i - 1]) == kind::ARGUMENTS_NODE {
++                let parent = &cx.ancestors[i - 2];
++                if !def_modifier(parent).is_some_and(|d| d.location().start_offset() == start) {
++                    break;
++                }
++                align = parent.location().start_offset();
++                i -= 2;
++            }
++            align
+         };
+         let col = cx.src.column(align);
+         helpers::end_keyword_alignment::check(cx, (end.start_offset(), end.end_offset()), &ranges, &style, col);
+diff --git a/src/cops/layout/else_alignment.rs b/src/cops/layout/else_alignment.rs
+index d9fa879d..ecd9ce40 100644
+--- a/src/cops/layout/else_alignment.rs
++++ b/src/cops/layout/else_alignment.rs
+@@ -176,8 +176,8 @@ impl Cop for ElseAlignment {
+                 check_alignment(cx, lspan(i.in_loc()), lspan(e.else_keyword_loc()));
+             }
+             _ => {
+-                // CheckAssignment (on_*asgn, on_send).
+-                let Some(rhs) = extract_rhs(node, false).and_then(first_part_of_call_chain) else { return };
++                // CheckAssignment (on_*asgn, on_send, and on_csend since 1.92.3).
++                let Some(rhs) = extract_rhs(node, true).and_then(first_part_of_call_chain) else { return };
+                 if !matches!(kind::of(&rhs), kind::IF_NODE | kind::UNLESS_NODE) {
+                     return;
+                 }
+diff --git a/src/cops/layout/empty_line_after_guard_clause.rs b/src/cops/layout/empty_line_after_guard_clause.rs
+index 99b5ce2a..fd696909 100644
+--- a/src/cops/layout/empty_line_after_guard_clause.rs
++++ b/src/cops/layout/empty_line_after_guard_clause.rs
+@@ -204,12 +204,13 @@ impl Cop for EmptyLineAfterGuardClause {
+         {
+             return;
+         }
+-        // multiple_statements_on_line?
+-        if src.line_of(start) == src.line_of(next.location().start_offset()) {
++        // multiple_statements_on_line? (1.92.3): the parent is a `begin` or a `kwbegin`, and the
++        // guard's last line is the next statement's first.
++        let last_line = src.line_of(node.location().end_offset());
++        if last_line == src.line_of(next.location().start_offset()) {
+             return;
+         }
+         let end = node.location().end_offset();
+-        let last_line = src.line_of(end);
+         let (keyword, end_kw) = match kind::of(node) {
+             kind::IF_NODE => {
+                 let n = node.as_if_node().unwrap();
+diff --git a/src/cops/layout/empty_lines_after_module_inclusion.rs b/src/cops/layout/empty_lines_after_module_inclusion.rs
+index f36fa073..6f52bb55 100644
+--- a/src/cops/layout/empty_lines_after_module_inclusion.rs
++++ b/src/cops/layout/empty_lines_after_module_inclusion.rs
+@@ -7,6 +7,38 @@ pub struct EmptyLinesAfterModuleInclusion;
+ 
+ const MSG: &str = "Add an empty line after module inclusion.";
+ 
++/// `last_line_with_heredocs`: the node's last line, or the terminator line of a heredoc anywhere in
++/// the file whose opening is on that line, whichever is later.
++fn last_line_with_heredocs(cx: &Cx, end: usize) -> usize {
++    struct V<'a> {
++        src: &'a crate::source::Source<'a>,
++        line: usize,
++        last: usize,
++    }
++    impl<'pr> ruby_prism::Visit<'pr> for V<'_> {
++        fn visit_branch_node_enter(&mut self, node: Node<'pr>) {
++            self.check(&node);
++        }
++        fn visit_leaf_node_enter(&mut self, node: Node<'pr>) {
++            self.check(&node);
++        }
++    }
++    impl V<'_> {
++        fn check(&mut self, node: &Node) {
++            if let Some((opening, heredoc_end, _)) = helpers::heredoc::parts(node)
++                && self.src.line_of(opening.0) == self.line
++            {
++                self.last = self.last.max(self.src.line_of(heredoc_end.0));
++            }
++        }
++    }
++    let line = cx.src.line_of(end);
++    let Some(root) = cx.ancestors.first() else { return line };
++    let mut v = V { src: cx.src, line, last: line };
++    ruby_prism::Visit::visit(&mut v, root);
++    v.last
++}
++
+ fn inclusion_name(name: &str) -> bool {
+     matches!(name, "include" | "extend" | "prepend")
+ }
+@@ -77,7 +109,10 @@ impl Cop for EmptyLinesAfterModuleInclusion {
+             return;
+         }
+         let (start, end) = send_range(&call);
+-        if next_line_empty_or_enable_directive(cx.src, end) {
++        // last_line_with_heredocs (1.92.3): a heredoc opened on the node's last line ends it.
++        let last_line = last_line_with_heredocs(cx, end);
++        let last_line_start = cx.src.line_start(last_line);
++        if next_line_empty_or_enable_directive(cx.src, last_line_start) {
+             return;
+         }
+         // `next_line_node`: RuboCop crashes without a parent; nil under if / rescue / ensure / and /
+@@ -96,7 +131,7 @@ impl Cop for EmptyLinesAfterModuleInclusion {
+         if sibling.is_none_or(|s| allowed(&s)) {
+             return;
+         }
+-        let at = empty_line_insertion(cx.src, start, end);
++        let at = empty_line_insertion(cx.src, last_line_start, last_line_start);
+         cx.add_fix(start, end, MSG, |c| c.insert_after(at.0, at.1, "\n"));
+     }
+ }
+diff --git a/src/cops/layout/empty_lines_around_access_modifier.rs b/src/cops/layout/empty_lines_around_access_modifier.rs
+index ba2564bb..89310da8 100644
+--- a/src/cops/layout/empty_lines_around_access_modifier.rs
++++ b/src/cops/layout/empty_lines_around_access_modifier.rs
+@@ -108,43 +108,81 @@ impl EmptyLinesAroundAccessModifier {
+             let prev = lines[..upto].iter().rev().find(|l| !COMMENT_LINE.is_match(l));
+             prev.is_none_or(|p| block_start(first_line) || class_def(first_line) || blank(p))
+         };
+-        // next_line_empty?: `nil.blank?` raises in RuboCop past the last line, so no offense there.
+-        let next_line_empty = if body_end(last_line) {
+-            true
+-        } else {
+-            match lines.get(last_line) {
+-                Some(l) => blank(l),
+-                None => return,
++        let style = cx.cfg.str("EnforcedStyle").unwrap_or("around");
++        // next_line_empty?: `nil.blank?` raises in RuboCop past the last line (None), so no offense
++        // there.
++        let next_line_empty = if body_end(last_line) { Some(true) } else { lines.get(last_line).map(|l| blank(l)) };
++
++        // inside_block?: the parser parent is a block (numbered and `it` blocks included since
++        // 1.92.3), or a `begin` whose parent is.
++        let parent_block =
++            |n: Option<&Node>| n.is_some_and(|p| matches!(kind::of(p), kind::BLOCK_NODE | kind::LAMBDA_NODE));
++        let inside_block = anc.len() >= 2 && parent_block(anc.get(anc.len() - 2));
++        let no_right_sibling = match (multi, index) {
++            (Some(s), Some(i)) => i + 1 == s.len(),
++            _ => true,
++        };
++        // removable_blank_line_after? (1.92.3); None where RuboCop raises on `nil.blank?`.
++        let removable = || -> Option<bool> {
++            // followed_by_access_modifier?: the right sibling is a bare access modifier send.
++            let followed = match (multi, index) {
++                (Some(s), Some(i)) => s.get(i + 1).and_then(|n| n.as_call_node()).is_some_and(|c| {
++                    c.receiver().is_none()
++                        && !is_csend(&c)
++                        && c.arguments().is_none()
++                        && c.block().is_none()
++                        && matches!(method_name(&c), "public" | "protected" | "private" | "module_function")
++                        && helpers::macro_scope::is_macro(&c, cx.ancestors)
++                }),
++                _ => false,
++            };
++            if followed {
++                return Some(false);
++            }
++            // trailing_in_block_with_empty_lines?
++            if inside_block
++                && no_right_sibling
++                && helpers::alignment::enabled_cop_str(cx, "Layout/EmptyLinesAroundBlockBody", "EnforcedStyle")
++                    .as_deref()
++                    == Some("empty_lines")
++            {
++                return Some(false);
+             }
++            // next_line_blank_and_exists?
++            let next = lines.get(last_line)?;
++            Some(blank(next) && lines[last_line..].iter().any(|l| !blank(l)))
+         };
+-        let next_line_empty_and_exists = next_line_empty && last_line + 1 != lines.len();
+ 
+-        let style = cx.cfg.str("EnforcedStyle").unwrap_or("around");
+         let modifier = name;
+-        let (ok, msg) = match style {
++        let special = matches!(name, "private" | "protected");
++        let (ok, msg, remove_after) = match style {
+             "around" => {
++                let Some(next_line_empty) = next_line_empty else { return };
+                 let msg = if block_start(first_line) || class_def(first_line) {
+                     format!("Keep a blank line after `{modifier}`.")
+                 } else {
+                     format!("Keep a blank line before and after `{modifier}`.")
+                 };
+-                (previous_line_empty && next_line_empty, msg)
++                (previous_line_empty && next_line_empty, msg, false)
+             }
+             "only_before" => {
+-                let special = matches!(name, "private" | "protected");
+-                let ok = if special && lines.get(last_line).is_some_and(|l| *l == "end") {
+-                    true
+-                } else if special && next_line_empty_and_exists {
+-                    false
++                // allowed_only_before_style?
++                let ok = if special {
++                    let Some(r) = removable() else { return };
++                    !r && previous_line_empty
+                 } else {
+                     previous_line_empty
+                 };
+-                let msg = if next_line_empty {
++                if ok {
++                    return;
++                }
++                let Some(r) = removable() else { return };
++                let msg = if r {
+                     format!("Remove a blank line after `{modifier}`.")
+                 } else {
+                     format!("Keep a blank line before `{modifier}`.")
+                 };
+-                (ok, msg)
++                (false, msg, r)
+             }
+             _ => return,
+         };
+@@ -153,17 +191,6 @@ impl EmptyLinesAroundAccessModifier {
+         }
+ 
+         // [Correctable] only if the corrector edits something.
+-        let parent_block = |n: Option<&Node>| {
+-            n.is_some_and(|p| {
+-                let params = match kind::of(p) {
+-                    kind::BLOCK_NODE => p.as_block_node().unwrap().parameters(),
+-                    kind::LAMBDA_NODE => p.as_lambda_node().unwrap().parameters(),
+-                    _ => return false,
+-                };
+-                params.is_none_or(|x| x.as_block_parameters_node().is_some())
+-            })
+-        };
+-        let inside_block = anc.len() >= 2 && parent_block(anc.get(anc.len() - 2));
+         let blk = cx.config.for_cop("Layout/EmptyLinesAroundBlockBody");
+         let no_empty_lines = blk.truthy("Enabled") && blk.str("EnforcedStyle") == Some("no_empty_lines");
+         let strict = inside_block && no_empty_lines;
+@@ -179,6 +206,7 @@ impl EmptyLinesAroundAccessModifier {
+         let next = if last_line < src.line_count() { src.line_start(last_line + 1) } else { src.text.len() };
+         let next = (next, next + src.text[next..].chars().next().map_or(0, char::len_utf8));
+         let around = style == "around";
++        let next_line_empty = next_line_empty == Some(true);
+         cx.add_fix(loc.start_offset(), loc.end_offset(), msg, |c| {
+             if insert_before {
+                 c.insert_before(line.0, line.1, "\n");
+@@ -186,7 +214,7 @@ impl EmptyLinesAroundAccessModifier {
+             if insert_after && around && !next_line_empty {
+                 c.insert_after(line.0, line.1, "\n");
+             }
+-            if insert_after && !around && next_line_empty_and_exists {
++            if insert_after && !around && remove_after {
+                 c.remove(next.0, next.1);
+             }
+         });
+diff --git a/src/cops/layout/empty_lines_around_exception_handling_keywords.rs b/src/cops/layout/empty_lines_around_exception_handling_keywords.rs
+index bfcee85d..1f6d2ac4 100644
+--- a/src/cops/layout/empty_lines_around_exception_handling_keywords.rs
++++ b/src/cops/layout/empty_lines_around_exception_handling_keywords.rs
+@@ -65,8 +65,15 @@ fn single(body: Option<Node>) -> Option<Node> {
+     }
+ }
+ 
+-fn is_itblock(cx: &Cx, block: &Option<Node>) -> bool {
+-    cx.config.target_ruby >= 3.4 && block.as_ref().is_some_and(|p| p.as_it_parameters_node().is_some())
++/// `block_body_start_line`: the line of the block's `{`/`do`, or of the end of its arguments when
++/// they end later.
++fn block_body_start(cx: &Cx, opening: Location, parameters: Option<Node>) -> usize {
++    let src = cx.src;
++    let begin = src.line_of(opening.start_offset());
++    match parameters.filter(|p| p.as_block_parameters_node().is_some()) {
++        Some(p) => begin.max(src.line_of(p.location().end_offset().saturating_sub(1))),
++        None => begin,
++    }
+ }
+ 
+ impl Cop for EmptyLinesAroundExceptionHandlingKeywords {
+@@ -80,25 +87,27 @@ impl Cop for EmptyLinesAroundExceptionHandlingKeywords {
+ 
+     fn on_node(&self, cx: &mut Cx, node: &Node) {
+         let loc = node.location();
++        let mut block_start = 0;
+         // (body, start of the parser node, its `end`)
+         let (body, start, end) = match kind::of(node) {
+             kind::DEF_NODE => {
+                 let d = node.as_def_node().unwrap();
++                // An endless def is skipped (1.92.3).
++                if d.equal_loc().is_some() {
++                    return;
++                }
+                 (single(d.body()), loc.start_offset(), d.end_keyword_loc().map(|l| l.start_offset()))
+             }
+             kind::BLOCK_NODE => {
++                // on_itblock since 1.92.3: `it` blocks are checked like the others.
+                 let b = node.as_block_node().unwrap();
+-                if is_itblock(cx, &b.parameters()) {
+-                    return;
+-                }
+                 let start = cx.parent().map_or(loc.start_offset(), |p| p.location().start_offset());
++                block_start = block_body_start(cx, b.opening_loc(), b.parameters());
+                 (single(b.body()), start, Some(b.closing_loc().start_offset()))
+             }
+             kind::LAMBDA_NODE => {
+                 let l = node.as_lambda_node().unwrap();
+-                if is_itblock(cx, &l.parameters()) {
+-                    return;
+-                }
++                block_start = block_body_start(cx, l.opening_loc(), l.parameters());
+                 (single(l.body()), loc.start_offset(), Some(l.closing_loc().start_offset()))
+             }
+             _ => {
+@@ -119,29 +128,41 @@ impl Cop for EmptyLinesAroundExceptionHandlingKeywords {
+                 };
+                 let Some(kw) = kw else { return };
+                 let end = b.end_keyword_loc().map(|l| l.start_offset());
+-                report(cx, kw, loc.start_offset(), end, false);
++                report(cx, kw, loc.start_offset(), end, None);
+                 return;
+             }
+         };
+         let Some(kw) = body.as_ref().and_then(keywords) else { return };
+-        report(cx, kw, start, end, matches!(kind::of(node), kind::BLOCK_NODE | kind::LAMBDA_NODE));
++        let in_block = matches!(kind::of(node), kind::BLOCK_NODE | kind::LAMBDA_NODE);
++        report(cx, kw, start, end, in_block.then_some(block_start));
+     }
+ }
+ 
+-/// left_to_block_body_cop?: in a block, with Layout/EmptyLinesAroundBlockBody enforcing
+-/// `empty_lines`, only blank lines follow the keyword up to the block's `end`.
+-fn left_to_block_body_cop(cx: &Cx, keyword_line: usize, end_line: usize) -> bool {
+-    if helpers::alignment::enabled_cop_str(cx, "Layout/EmptyLinesAroundBlockBody", "EnforcedStyle").as_deref()
+-        != Some("empty_lines")
+-    {
+-        return false;
+-    }
+-    let blank = |l: usize| cx.src.lines[l - 1].trim_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r', '\0']).is_empty();
+-    (keyword_line + 1..=end_line).find(|&l| !blank(l)) == Some(end_line)
++/// `block_body_with_empty_lines_style?`: Layout/EmptyLinesAroundBlockBody enforces `empty_lines`.
++fn block_body_with_empty_lines_style(cx: &Cx) -> bool {
++    helpers::alignment::enabled_cop_str(cx, "Layout/EmptyLinesAroundBlockBody", "EnforcedStyle").as_deref()
++        == Some("empty_lines")
++}
++
++fn blank(cx: &Cx, l: usize) -> bool {
++    cx.src.lines[l - 1].trim_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r', '\0']).is_empty()
++}
++
++/// ending_left_to_block_body_cop?: only blank lines follow the keyword up to the block's `end`.
++fn ending_left_to_block_body_cop(cx: &Cx, keyword_line: usize, end_line: usize) -> bool {
++    block_body_with_empty_lines_style(cx) && (keyword_line + 1..=end_line).find(|&l| !blank(cx, l)) == Some(end_line)
++}
++
++/// beginning_left_to_block_body_cop? (1.92.3): only blank lines precede the keyword back to where
++/// the block's body starts.
++fn beginning_left_to_block_body_cop(cx: &Cx, keyword_line: usize, start_line: usize) -> bool {
++    block_body_with_empty_lines_style(cx)
++        && (start_line..keyword_line).rev().find(|&l| !blank(cx, l)) == Some(start_line)
+ }
+ 
+-/// `in_block`: the body's parser parent is a block (a lambda literal included).
+-fn report(cx: &mut Cx, kw: Keywords, start: usize, end: Option<usize>, in_block: bool) {
++/// `block_start`: when the body's parser parent is a block (a lambda literal included), the line
++/// its body starts on.
++fn report(cx: &mut Cx, kw: Keywords, start: usize, end: Option<usize>, block_start: Option<usize>) {
+     let src = cx.src;
+     let def_line = src.line_of(start);
+     for (s, e) in kw.offsets {
+@@ -157,9 +178,11 @@ fn report(cx: &mut Cx, kw: Keywords, start: usize, end: Option<usize>, in_block:
+         let keyword = src.slice(s, e);
+         let after = format!("Extra empty line detected after the `{keyword}`.");
+         let before = format!("Extra empty line detected before the `{keyword}`.");
+-        if !(in_block && left_to_block_body_cop(cx, line, src.line_of(end))) {
++        if !block_start.is_some_and(|_| ending_left_to_block_body_cop(cx, line, src.line_of(end))) {
+             helpers::empty_lines_around_body::check_line(cx, "no_empty_lines", line as i64, &after, true);
+         }
+-        helpers::empty_lines_around_body::check_line(cx, "no_empty_lines", line as i64 - 2, &before, true);
++        if !block_start.is_some_and(|b| beginning_left_to_block_body_cop(cx, line, b)) {
++            helpers::empty_lines_around_body::check_line(cx, "no_empty_lines", line as i64 - 2, &before, true);
++        }
+     }
+ }
+diff --git a/src/cops/layout/end_alignment.rs b/src/cops/layout/end_alignment.rs
+index cece991a..9a4c1188 100644
+--- a/src/cops/layout/end_alignment.rs
++++ b/src/cops/layout/end_alignment.rs
+@@ -148,20 +148,18 @@ fn variable_alignment_column(cx: &Cx, node: &Node) -> usize {
+     if case_arg {
+         return src.column(anc[0].1);
+     }
+-    // assignment_or_operator_method (1.92): the innermost ancestor whose leading node is (or, for
+-    // an operator method, is not) the node.
++    // assignment_or_method_call (1.92.3): the innermost ancestor that is an assignment (or a
++    // `<<` send) whose leading right-hand node is the node, or a call (`&.` and operator
++    // methods included) whose last argument leads with it.
+     let is_node = |n: Option<Node>| n.is_some_and(|n| kind::of(&n) == kind::of(node) && span(&n) == span(node));
+     let found = anc.iter().find(|&&(i, _, _)| {
+         let a = &cx.ancestors[i];
+-        let send = a.as_call_node().filter(|c| !is_csend(c));
+-        if helpers::node_types::is_assignment(a) || send.as_ref().is_some_and(|c| method_name(c) == "<<") {
++        let call = a.as_call_node();
++        let shovel = call.as_ref().is_some_and(|c| !is_csend(c) && method_name(c) == "<<");
++        if helpers::node_types::is_assignment(a) || shovel {
+             is_node(extract_rhs(a, true).and_then(leading_node))
+-        } else if let Some(c) = send {
+-            if helpers::node_types::is_operator_method(method_name(&c)) {
+-                !is_node(leading_node(c.as_node()))
+-            } else {
+-                is_node(send_args(&c).pop().and_then(leading_node))
+-            }
++        } else if let Some(c) = call {
++            is_node(send_args(&c).pop().and_then(leading_node))
+         } else {
+             false
+         }
+@@ -274,8 +272,8 @@ impl Cop for EndAlignment {
+                 check_other(cx, node);
+             }
+             _ => {
+-                // CheckAssignment: on_*asgn / on_send (not csend).
+-                let Some(rhs) = extract_rhs(node, false).and_then(leading_node) else { return };
++                // CheckAssignment: on_*asgn / on_send, and on_csend since 1.92.3.
++                let Some(rhs) = extract_rhs(node, true).and_then(leading_node) else { return };
+                 if !is_conditional(&rhs) {
+                     return;
+                 }
+diff --git a/src/cops/layout/extra_spacing.rs b/src/cops/layout/extra_spacing.rs
+index a38915c4..b0ce4c86 100644
+--- a/src/cops/layout/extra_spacing.rs
++++ b/src/cops/layout/extra_spacing.rs
+@@ -104,8 +104,10 @@ impl Run<'_, '_> {
+         let (lines, spacings) = typed.get(&(column, token.kind)).unwrap_or(&empty);
+         let entries = by_column.get(&column).map_or(&[][..], |v| &v[..]);
+         if lines.len() > 1 {
++            // uniform_alignment_allowed? (1.92.3 adds the column's positive spacings).
+             let distinct: HashSet<_> = spacings.iter().collect();
+-            distinct.len() > 1 || {
++            let positive: HashSet<_> = entries.iter().map(|(_, s)| s).filter(|&&s| s > 0).collect();
++            distinct.len() > 1 || positive.len() > 1 || {
+                 let line_set: HashSet<usize> = lines.iter().copied().collect();
+                 by_column.iter().any(|(&c, entries)| {
+                     c != column
+diff --git a/src/cops/layout/first_hash_element_indentation.rs b/src/cops/layout/first_hash_element_indentation.rs
+index 6f37d59d..34b14c26 100644
+--- a/src/cops/layout/first_hash_element_indentation.rs
++++ b/src/cops/layout/first_hash_element_indentation.rs
+@@ -54,7 +54,10 @@ impl Cop for FirstHashElementIndentation {
+             let (start, end) = (first.location().start_offset(), first.location().end_offset());
+             let rocket = first.operator_loc().is_some_and(|o| o.as_slice() == b"=>");
+             let key = if rocket { "EnforcedHashRocketStyle" } else { "EnforcedColonStyle" };
+-            let separator = cx.config.for_cop("Layout/HashAlignment").str(key) == Some("separator");
++            // separator_aligned? (1.92.3): the separator style counts only for a hash its
++            // SeparatorAlignment can check.
++            let separator = cx.config.for_cop("Layout/HashAlignment").str(key) == Some("separator")
++                && separator_checkable(src, &hash.elements().iter().collect::<Vec<_>>());
+             // Only single-line keys count, and a multiline first key gets no offset.
+             let single_line = |p: &ruby_prism::AssocNode| {
+                 let k = p.key().location();
+@@ -68,7 +71,15 @@ impl Cop for FirstHashElementIndentation {
+             };
+             let (b, t) = base(cx);
+             let delta = b + configured_indentation_width(cx) + offset - src.column(start) as i64;
+-            helpers::multiline_element_indentation::detect(cx, WORDS.brace_style, (start, end), offset, left, paren, delta);
++            helpers::multiline_element_indentation::detect(
++                cx,
++                WORDS.brace_style,
++                (start, end),
++                offset,
++                left,
++                paren,
++                delta,
++            );
+             if delta != 0 {
+                 let key_line = src.line_of(first.key().location().start_offset());
+                 let pair = first.as_node();
+@@ -87,3 +98,28 @@ impl Cop for FirstHashElementIndentation {
+         check_right(cx, &WORDS, (close.start_offset(), close.end_offset()), base(cx));
+     }
+ }
++
++/// HashAlignmentStyles::SeparatorAlignment#checkable_layout? (ValueAlignment's): no two pairs
++/// share a line, one delimiter kind, the first value not omitted, every value on its key's
++/// line, and no pair but the first starting on the line where the element before it ends.
++fn separator_checkable(src: &crate::source::Source, elements: &[Node]) -> bool {
++    let line = |o: usize| src.line_of(o);
++    let span = |n: &Node| (n.location().start_offset(), n.location().end_offset());
++    let pairs: Vec<ruby_prism::AssocNode> = elements.iter().filter_map(|e| e.as_assoc_node()).collect();
++    let Some(first) = pairs.first() else { return false };
++    let rocket = |p: &ruby_prism::AssocNode| p.operator_loc().is_some_and(|o| o.as_slice() == b"=>");
++    // HashElementNode#same_line?
++    let on_same_line = pairs.windows(2).any(|w| {
++        let (a, b) = (span(&w[0].as_node()), span(&w[1].as_node()));
++        line(a.1) == line(b.0) || line(a.0) == line(b.1)
++    });
++    let mixed = pairs.iter().any(|p| rocket(p) != rocket(first));
++    let omission = first.value().as_implicit_node().is_some();
++    let later =
++        pairs.iter().any(|p| line(p.key().location().end_offset()) != line(p.value().location().start_offset()));
++    let first_span = span(&first.as_node());
++    let after_same_line = elements.windows(2).any(|w| {
++        w[1].as_assoc_node().is_some() && span(&w[1]) != first_span && line(span(&w[0]).1) == line(span(&w[1]).0)
++    });
++    !on_same_line && !mixed && !omission && !later && !after_same_line
++}
+diff --git a/src/cops/layout/heredoc_argument_closing_parenthesis.rs b/src/cops/layout/heredoc_argument_closing_parenthesis.rs
+index 8976abd7..46af301f 100644
+--- a/src/cops/layout/heredoc_argument_closing_parenthesis.rs
++++ b/src/cops/layout/heredoc_argument_closing_parenthesis.rs
+@@ -49,7 +49,9 @@ fn loc_end(n: &Node) -> Option<usize> {
+             let s = n.as_super_node().unwrap();
+             block_close(s.block()).or_else(|| off(s.rparen_loc()))
+         }
+-        Node::ForwardingSuperNode { .. } => block_close(n.as_forwarding_super_node().unwrap().block().map(|b| b.as_node())),
++        Node::ForwardingSuperNode { .. } => {
++            block_close(n.as_forwarding_super_node().unwrap().block().map(|b| b.as_node()))
++        }
+         Node::LambdaNode { .. } => Some(n.as_lambda_node().unwrap().closing_loc().start_offset()),
+         Node::ArrayNode { .. } => off(n.as_array_node().unwrap().closing_loc()),
+         Node::HashNode { .. } => Some(n.as_hash_node().unwrap().closing_loc().start_offset()),
+@@ -58,7 +60,9 @@ fn loc_end(n: &Node) -> Option<usize> {
+         Node::SymbolNode { .. } => off(n.as_symbol_node().unwrap().closing_loc()),
+         Node::InterpolatedSymbolNode { .. } => off(n.as_interpolated_symbol_node().unwrap().closing_loc()),
+         Node::XStringNode { .. } => Some(n.as_x_string_node().unwrap().closing_loc().start_offset()),
+-        Node::RegularExpressionNode { .. } => Some(n.as_regular_expression_node().unwrap().closing_loc().start_offset()),
++        Node::RegularExpressionNode { .. } => {
++            Some(n.as_regular_expression_node().unwrap().closing_loc().start_offset())
++        }
+         Node::InterpolatedRegularExpressionNode { .. } => {
+             Some(n.as_interpolated_regular_expression_node().unwrap().closing_loc().start_offset())
+         }
+@@ -131,6 +135,10 @@ impl Cop for HeredocArgumentClosingParenthesis {
+             let anc = cx.ancestors;
+             for i in (0..anc.len()).rev() {
+                 let a = &anc[i];
++                // body_boundary? (1.92.3): climbing into a heredoc (an interpolation) stops too.
++                if is_heredoc(a) {
++                    break;
++                }
+                 if frame(a) == Frame::Transparent || a.as_statements_node().is_some() {
+                     continue;
+                 }
+@@ -155,6 +163,24 @@ impl Cop for HeredocArgumentClosingParenthesis {
+             return;
+         }
+         let close = oc.closing_loc().unwrap();
++        // code_after_closing_parenthesis_cannot_start_a_line? (1.92.3): only what can begin a
++        // line (nothing, `,;)]}#`, or a `.`/`&.` call) may follow the moved parenthesis.
++        {
++            let ls = src.line_start(src.line_of(close.start_offset()));
++            let le = ls + src.text[ls..].find('\n').unwrap_or(src.text.len() - ls);
++            let after = src.text[close.end_offset()..le].trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
++            let b = after.as_bytes();
++            let can_start = match b.first() {
++                None => true,
++                Some(b',' | b';' | b')' | b']' | b'}' | b'#') => true,
++                Some(b'.') => b.get(1) != Some(&b'.'),
++                Some(b'&') => b.get(1) == Some(&b'.') && b.get(2) != Some(&b'.'),
++                _ => false,
++            };
++            if !can_start {
++                return;
++            }
++        }
+         // subsequent_closing_parentheses_in_same_line?
+         let outer_args = send_args(&oc);
+         if let Some(e) = outer_args.last().and_then(loc_end)
+@@ -163,14 +189,21 @@ impl Cop for HeredocArgumentClosingParenthesis {
+         {
+             return;
+         }
+-        // exist_argument_between_heredoc_end_and_closing_parentheses?
+-        let Some(node_close) = call.closing_loc() else { return };
++        // exist_argument_between_heredoc_end_and_closing_parentheses?, of the node and (1.92.3)
++        // of the outermost send.
+         // find_most_bottom_of_heredoc_end: heredocs anywhere inside the arguments; parser's
+         // heredoc_end stops before the terminator's newline.
+         let trimmed_end = |(s, e): (usize, usize)| s + src.slice(s, e).trim_end_matches(['\n', '\r']).len();
+-        if let Some(heredoc_end) = args.iter().filter_map(|a| helpers::heredoc::last_heredoc_end(a).map(trimmed_end)).max()
+-            && heredoc_end < node_close.start_offset()
+-            && !helpers::ruby_string::strip(src.slice(heredoc_end, node_close.start_offset())).is_empty()
++        let argument_after_heredoc = |args: &[Node], close: usize| {
++            args.iter().filter_map(|a| helpers::heredoc::last_heredoc_end(a).map(trimmed_end)).max().is_some_and(
++                |heredoc_end| {
++                    heredoc_end < close && !helpers::ruby_string::strip(src.slice(heredoc_end, close)).is_empty()
++                },
++            )
++        };
++        let Some(node_close) = call.closing_loc() else { return };
++        if argument_after_heredoc(&args, node_close.start_offset())
++            || argument_after_heredoc(&outer_args, close.start_offset())
+         {
+             return;
+         }
+diff --git a/src/cops/layout/initial_indentation.rs b/src/cops/layout/initial_indentation.rs
+index 0176f33d..0d5e03f9 100644
+--- a/src/cops/layout/initial_indentation.rs
++++ b/src/cops/layout/initial_indentation.rs
+@@ -12,9 +12,9 @@ impl Cop for InitialIndentation {
+     fn on_file(&self, cx: &mut Cx) {
+         let src = cx.src;
+         let tokens = helpers::parser_tokens::translated(src);
+-        // `processed_source.tokens.find { |t| !t.text.start_with?('#') }`: comments, but also a
+-        // token whose parser-gem text (a value, not source) starts with `#`.
+-        let Some(t) = tokens.iter().find(|t| !text_starts_with_hash(&src.text[t.start..t.end], t.kind)) else {
++        // `processed_source.tokens.find { |t| !t.comment? }` (1.92.3): the first token that is not
++        // a comment, `=begin` blocks included.
++        let Some(t) = tokens.iter().find(|t| t.kind != ruby_prism_sys::PM_TOKEN_COMMENT) else {
+             return;
+         };
+         // Only spaces/tabs to the left count (a BOM gives a non-zero column but no space):
+@@ -31,22 +31,3 @@ impl Cop for InitialIndentation {
+         }
+     }
+ }
+-
+-/// Whether the parser gem's Token#text starts with `#`: a comment's source; a quoted tSTRING's
+-/// value (`"#"`, `'#'`, and the escapes `"\#"`, `"\x23"`, `"\043"`, `"\u0023"`, `"\u{23}"`,
+-/// whose value is `#`); a character literal's value (`?#`). `%q(#)` and interpolated strings
+-/// start with a tSTRING_BEG whose text is the delimiter.
+-fn text_starts_with_hash(source: &str, kind: u32) -> bool {
+-    use helpers::parser_tokens::T_STRING;
+-    match kind {
+-        T_STRING if source.starts_with('\'') => source[1..].starts_with('#'),
+-        T_STRING if source.starts_with('"') => {
+-            let v = &source[1..];
+-            v.starts_with('#')
+-                || ["\\#", "\\x23", "\\043", "\\u0023", "\\u{23}"].iter().any(|e| v.starts_with(e))
+-        }
+-        T_STRING => false,
+-        ruby_prism_sys::PM_TOKEN_CHARACTER_LITERAL => source == "?#",
+-        _ => source.starts_with('#'),
+-    }
+-}
+diff --git a/src/cops/layout/multiline_method_call_indentation.rs b/src/cops/layout/multiline_method_call_indentation.rs
+index 071db351..999f2597 100644
+--- a/src/cops/layout/multiline_method_call_indentation.rs
++++ b/src/cops/layout/multiline_method_call_indentation.rs
+@@ -30,6 +30,13 @@ fn dot_sel(call: &CallNode) -> Option<Range> {
+     Some((call.call_operator_loc()?.start_offset(), call.message_loc()?.end_offset()))
+ }
+ 
++/// `dot_with_method_name` (1.92.3): `loc.dot.join(loc.selector || loc.begin)`, so `a.()` joins
++/// the dot with its opening parenthesis.
++fn dot_with_method_name(call: &CallNode) -> Option<Range> {
++    let end = call.message_loc().or_else(|| call.opening_loc())?;
++    Some((call.call_operator_loc()?.start_offset(), end.end_offset()))
++}
++
+ fn has_block(n: &Node) -> bool {
+     n.as_call_node().is_some_and(|c| block_of(&c).is_some())
+ }
+@@ -167,13 +174,13 @@ impl<'a, 'b, 'pr> Check<'a, 'b, 'pr> {
+             && let Some(after) = self.chain_call(k - 1)
+             && after.call_operator_loc().is_some()
+         {
+-            return dot_sel(&after);
++            return dot_with_method_name(&after);
+         }
+         let receiver = first.receiver()?;
+         if self.line(dot.start_offset()) != self.line(span(&receiver).0) {
+             return None;
+         }
+-        dot_sel(&first)
++        dot_with_method_name(&first)
+     }
+ 
+     fn get_dot_right_above(&self) -> Sem {
+@@ -316,7 +323,7 @@ impl<'a, 'b, 'pr> Check<'a, 'b, 'pr> {
+                 kind::of(b) == kind::HASH_NODE || self.method_on_receiver_last_line(&rc, b, kind::PARENTHESES_NODE)
+             });
+             if hit {
+-                return dot_sel(&rc);
++                return dot_with_method_name(&rc);
+             }
+             chain = base.and_then(|b| b.as_call_node());
+         }
+@@ -475,7 +482,7 @@ impl Cop for MultilineMethodCallIndentation {
+             let _ = j;
+             // check_hash_pair_indentation
+             let hash_base = (kind::of(check.base_receiver()) == kind::HASH_NODE && check.chain.len() > 1)
+-                .then(|| check.chain_call(check.first_call_with_dot()).and_then(|c| dot_sel(&c)))
++                .then(|| check.chain_call(check.first_call_with_dot()).and_then(|c| dot_with_method_name(&c)))
+                 .flatten();
+             if hash_base.is_none() && check.inside_multiline_chain_arg() {
+                 return check.cx.correct_style_detected();
+diff --git a/src/cops/layout/space_inside_array_literal_brackets.rs b/src/cops/layout/space_inside_array_literal_brackets.rs
+index bc16d1c6..e9cc6b88 100644
+--- a/src/cops/layout/space_inside_array_literal_brackets.rs
++++ b/src/cops/layout/space_inside_array_literal_brackets.rs
+@@ -89,9 +89,14 @@ impl Cop for SpaceInsideArrayLiteralBrackets {
+                 p.requireds().iter().chain(p.rest()).chain(p.posts().iter()).min_by_key(|n| n.location().start_offset())
+             }
+         };
++        // closing_bracket_on_new_line_enforced? (1.92.3): an array's `]` on its own line stays there
++        // when Layout/MultilineArrayBraceLayout is enabled with the `new_line` style.
++        let brace_layout = cx.config.for_cop("Layout/MultilineArrayBraceLayout");
++        let new_line_enforced = brace_layout.truthy("Enabled") && brace_layout.str("EnforcedStyle") == Some("new_line");
+         let kept_apart = end_has_own_line
+-            && !multi_dimensional(&tokens, li, true)
+-            && first_child.is_none_or(|f| src.line_of(f.location().start_offset()) != line(&left));
++            && ((node.as_array_node().is_some() && new_line_enforced)
++                || (!multi_dimensional(&tokens, li, true)
++                    && first_child.is_none_or(|f| src.line_of(f.location().start_offset()) != line(&left))));
+ 
+         // The node's full correction (`autocorrect(corrector, node)`).
+         let correct = |c: &mut Corrector| {
+diff --git a/src/helpers/empty_lines_around_body.rs b/src/helpers/empty_lines_around_body.rs
+index deef7920..a80ad24d 100644
+--- a/src/helpers/empty_lines_around_body.rs
++++ b/src/helpers/empty_lines_around_body.rs
+@@ -18,23 +18,51 @@ pub fn body_children<'pr>(body: Option<Node<'pr>>) -> Option<Vec<Node<'pr>>> {
+     })
+ }
+ 
+-/// `empty_line_required?`: `{any_def class module (send nil? {:private :protected :public})}`,
+-/// returning the parser node type for the deferred message.
++/// `access_modifier_send?`: `(send nil? {:private :protected :public})`. No arguments: `private :a`
++/// (and a `&blk` pass, a parser argument) is no match; with a `{}`/`do` block the statement is a
++/// parser `block`.
++fn access_modifier_send(node: &Node) -> bool {
++    node.as_call_node().is_some_and(|c| {
++        c.receiver().is_none()
++            && c.arguments().is_none()
++            && c.block().is_none()
++            && matches!(c.name().as_slice(), b"private" | b"protected" | b"public")
++    })
++}
++
++/// The sole statement of a branch, if it has exactly one.
++fn sole_statement<'pr>(s: Option<ruby_prism::StatementsNode<'pr>>) -> Option<Node<'pr>> {
++    let s = s?;
++    let mut it = s.body().iter();
++    let first = it.next()?;
++    it.next().is_none().then_some(first)
++}
++
++/// `empty_line_required?`: `{any_def class module #access_modifier_send?}`, and since 1.92.3 an
++/// access modifier under a modifier `if`/`unless` (`private if a`), returning the parser node type
++/// for the deferred message.
+ fn required_type(node: &Node) -> Option<&'static str> {
+     match kind::of(node) {
+         kind::DEF_NODE => Some(if node.as_def_node().unwrap().receiver().is_some() { "defs" } else { "def" }),
+         kind::CLASS_NODE => Some("class"),
+         kind::MODULE_NODE => Some("module"),
+-        kind::CALL_NODE => {
+-            let c = node.as_call_node().unwrap();
+-            let name = c.name().as_slice();
+-            // No arguments: `private :a` (and a `&blk` pass, a parser argument) is no match; with a
+-            // `{}`/`do` block the statement is a parser `block`.
+-            (c.receiver().is_none()
+-                && c.arguments().is_none()
+-                && c.block().is_none()
+-                && matches!(name, b"private" | b"protected" | b"public"))
+-            .then_some("send")
++        kind::CALL_NODE => access_modifier_send(node).then_some("send"),
++        kind::IF_NODE => {
++            let n = node.as_if_node().unwrap();
++            // modifier_form?: a keyword and no `end` (a ternary has neither).
++            let modifier = n.if_keyword_loc().is_some() && n.end_keyword_loc().is_none();
++            (modifier
++                && n.subsequent().is_none()
++                && sole_statement(n.statements()).is_some_and(|s| access_modifier_send(&s)))
++            .then_some("if")
++        }
++        kind::UNLESS_NODE => {
++            let n = node.as_unless_node().unwrap();
++            let modifier = n.end_keyword_loc().is_none();
++            (modifier
++                && n.else_clause().is_none()
++                && sole_statement(n.statements()).is_some_and(|s| access_modifier_send(&s)))
++            .then_some("if")
+         }
+         _ => None,
+     }
+@@ -68,37 +96,68 @@ pub fn check(
+         return;
+     }
+     let namespace = body.is_some_and(|b| b.len() == 1 && is_constant_definition(&b[0]));
++    // The body's own first and last lines (1.92.3): `check_beginning`/`check_ending` require no
++    // empty line in `empty_lines` style where the body starts on the first line or ends on the last.
++    let lines = body.and_then(|b| {
++        let (f, l) = (b.first()?, b.last()?);
++        let end = l.location().end_offset();
++        let last_line = src.line_of(end.saturating_sub(1).max(l.location().start_offset()));
++        Some((src.line_of(f.location().start_offset()), last_line))
++    });
++    let ends = Ends { first_line, last_line: last, body: lines };
+     match style {
+         "empty_lines_except_namespace" => {
+             let s = if namespace { "no_empty_lines" } else { "empty_lines" };
+-            check_both(cx, kind_name, s, first_line, last);
++            check_both(cx, kind_name, s, ends);
+         }
+         "empty_lines_special" => {
+             let Some(body) = body else { return };
+             if namespace {
+-                check_both(cx, kind_name, "no_empty_lines", first_line, last);
++                check_both(cx, kind_name, "no_empty_lines", ends);
+             } else {
+                 if body.first().is_some_and(|b| required_type(b).is_some()) {
+-                    check_source(cx, kind_name, "empty_lines", first_line as i64, "beginning");
++                    check_beginning(cx, kind_name, "empty_lines", ends);
+                 } else {
+-                    check_source(cx, kind_name, "no_empty_lines", first_line as i64, "beginning");
++                    check_beginning(cx, kind_name, "no_empty_lines", ends);
+                     check_deferred(cx, body);
+                 }
+-                check_source(cx, kind_name, "empty_lines", last as i64 - 2, "end");
++                check_ending(cx, kind_name, "empty_lines", ends);
+             }
+         }
+-        _ => check_both(cx, kind_name, style, first_line, last),
++        _ => check_both(cx, kind_name, style, ends),
+     }
+ }
+ 
+-fn check_both(cx: &mut Cx, kind_name: &str, style: &str, first_line: usize, last_line: usize) {
++/// The node's first line (adjusted) and last line, and its body's own first and last lines.
++#[derive(Clone, Copy)]
++struct Ends {
++    first_line: usize,
++    last_line: usize,
++    body: Option<(usize, usize)>,
++}
++
++fn check_both(cx: &mut Cx, kind_name: &str, style: &str, ends: Ends) {
+     let (b, e) = match style {
+         "beginning_only" => ("empty_lines", "no_empty_lines"),
+         "ending_only" => ("no_empty_lines", "empty_lines"),
+         s => (s, s),
+     };
+-    check_source(cx, kind_name, b, first_line as i64, "beginning");
+-    check_source(cx, kind_name, e, last_line as i64 - 2, "end");
++    check_beginning(cx, kind_name, b, ends);
++    check_ending(cx, kind_name, e, ends);
++}
++
++fn check_beginning(cx: &mut Cx, kind_name: &str, style: &str, ends: Ends) {
++    if style == "empty_lines" && ends.body.is_some_and(|(f, _)| f == ends.first_line) {
++        return;
++    }
++    check_source(cx, kind_name, style, ends.first_line as i64, "beginning");
++}
++
++fn check_ending(cx: &mut Cx, kind_name: &str, style: &str, ends: Ends) {
++    if style == "empty_lines" && ends.body.is_some_and(|(_, l)| l == ends.last_line) {
++        return;
++    }
++    check_source(cx, kind_name, style, ends.last_line as i64 - 2, "end");
+ }
+ 
+ fn check_source(cx: &mut Cx, kind_name: &str, style: &str, line_no: i64, desc: &str) {
+@@ -162,8 +221,19 @@ fn leading_dot_line(cx: &Cx, line: i64) -> bool {
+ }
+ 
+ fn check_deferred(cx: &mut Cx, body: &[Node]) {
+-    let Some((node, ty)) = body.iter().find_map(|c| required_type(c).map(|t| (c, t))) else { return };
++    let Some((i, node, ty)) = body.iter().enumerate().find_map(|(i, c)| required_type(c).map(|t| (i, c, t))) else {
++        return;
++    };
+     let src = cx.src;
++    // same_line_as_previous_statement? (1.92.3)
++    if let Some(prev) = i.checked_sub(1).and_then(|j| body.get(j)) {
++        let l = prev.location();
++        if src.line_of(l.end_offset().saturating_sub(1).max(l.start_offset()))
++            == src.line_of(node.location().start_offset())
++        {
++            return;
++        }
++    }
+     let send_line = src.line_of(node.location().start_offset()) as i64;
+     let mut line = 0;
+     let mut l = send_line - 2;
+diff --git a/src/helpers/multiline_literal_brace_layout.rs b/src/helpers/multiline_literal_brace_layout.rs
+index 97d1e488..fbb4156c 100644
+--- a/src/helpers/multiline_literal_brace_layout.rs
++++ b/src/helpers/multiline_literal_brace_layout.rs
+@@ -55,6 +55,12 @@ pub fn check(
+     if crate::helpers::heredoc::last_heredoc_end(last).is_some_and(|(s, _)| src.line_of(s) >= last_line) {
+         return;
+     }
++    // heredoc_method_call_to_be_repositioned?(children.last) (1.92.3).
++    if crate::helpers::alignment::cop_enabled(cx, "Lint/HeredocMethodCallPosition")
++        && heredoc_method_call_to_move(src, last)
++    {
++        return;
++    }
+     let close_line = src.line_of(close.0);
+     // heredoc_opened_on_closing_brace_line?: a descendant heredoc opens on the closing brace's
+     // line (a heredoc whose opening lies inside the parser node's range is a descendant).
+@@ -89,7 +95,7 @@ pub fn check(
+         cx.add_fix(close.0, close.1, msg, |_| {});
+         return;
+     }
+-    if nested_closing_bracket_moved_before_comment(cx, node, last) {
++    if nested_closing_bracket_moved_before_comment(cx, node) {
+         cx.add_fix(close.0, close.1, msg, |_| {});
+         return;
+     }
+@@ -97,8 +103,12 @@ pub fn check(
+         Err(()) => return, // RuboCop's corrector raises (`loc.dot` of a call without one)
+         Ok(chain) => chain,
+     };
+-    let (brace_start, _) = range_with_surrounding_space(src.text, close.0, close.1, left());
+-    let comment = src.comment_on_line(last_line).is_some();
++    // space_before_closing_brace: the space (and `\` continuations) before the brace, never
++    // reaching back into the last element or its trailing comma.
++    let (brace_start, _) = range_with_surrounding_space(src.text, close.0, close.1, left_continuations());
++    let brace_start = brace_start.max(end_range);
++    // content_if_comment_present: a comment between the last element and the closing brace.
++    let comment = comment_before_closing_brace(src, last_line, close_line);
+     let node_line_end = {
+         let l = src.line_of(node_range.1);
+         let s = src.line_start(l);
+@@ -118,14 +128,66 @@ pub fn check(
+     });
+ }
+ 
+-/// MultilineLiteralBraceCorrector#nested_closing_bracket_moved_before_comment?: a comment on the
+-/// line before the last element's last line, and a nested literal of the same kind whose closing
+-/// bracket starts that last line. The correction is skipped when the comment is on its own line,
+-/// or when the nested literal is neither chained nor an argument.
+-fn nested_closing_bracket_moved_before_comment(cx: &Cx, node: &Node, last: &Node) -> bool {
++/// `comment_before_closing_brace?`: a comment on a line in `last_line...close_line`.
++fn comment_before_closing_brace(src: &crate::source::Source, last_line: usize, close_line: usize) -> bool {
++    let from = src.line_start(last_line);
++    let to = src.line_start(close_line);
++    src.comments.get(src.comments.partition_point(|c| c.start < from)).is_some_and(|c| c.start < to)
++}
++
++/// End of a call in the parser gem's terms: a `do`/`{}` block is the call's parent there, so the
++/// send ends before it.
++fn send_end(c: &ruby_prism::CallNode) -> usize {
++    if c.block().is_some_and(|b| b.as_block_node().is_some()) {
++        [
++            c.closing_loc().map(|l| l.end_offset()),
++            c.arguments().map(|a| a.location().end_offset()),
++            c.message_loc().map(|l| l.end_offset()),
++            c.receiver().map(|r| r.location().end_offset()),
++        ]
++        .into_iter()
++        .flatten()
++        .max()
++        .unwrap_or(c.location().end_offset())
++    } else {
++        c.location().end_offset()
++    }
++}
++
++/// MultilineLiteralBraceLayout#heredoc_method_call_to_be_repositioned? (1.92.3): a call in `node`
++/// (itself included) whose receiver is a heredoc and which extends past the heredoc's terminator.
++fn heredoc_method_call_to_move(src: &crate::source::Source, node: &Node) -> bool {
++    struct Find<'a> {
++        src: &'a crate::source::Source<'a>,
++        found: bool,
++    }
++    impl<'pr> Visit<'pr> for Find<'_> {
++        fn visit_call_node(&mut self, c: &ruby_prism::CallNode<'pr>) {
++            if !self.found
++                && let Some(r) = c.receiver()
++                && let Some((_, closing, _)) = crate::helpers::heredoc::parts(&r)
++            {
++                // loc.heredoc_end: the terminator without its line break.
++                let t = self.src.text.as_bytes();
++                let mut end = closing.1;
++                while end > closing.0 && matches!(t.get(end - 1), Some(b'\n' | b'\r')) {
++                    end -= 1;
++                }
++                self.found = end < send_end(c);
++            }
++            ruby_prism::visit_call_node(self, c);
++        }
++    }
++    let mut f = Find { src, found: false };
++    f.visit(node);
++    f.found
++}
++
++/// MultilineLiteralBraceCorrector#nested_closing_bracket_moved_before_comment? (1.92.3): a
++/// descendant literal of the node's kind whose closing bracket starts the last element's last
++/// line, and which its own correction would move before a comment.
++fn nested_closing_bracket_moved_before_comment(cx: &Cx, node: &Node) -> bool {
+     let src = cx.src;
+-    let last_line = src.line_of(last.location().end_offset());
+-    let Some(comment) = last_line.checked_sub(1).and_then(|l| src.comment_on_line(l)) else { return false };
+     // same_kind_as_node?: `descendant.type == node.type`, or both calls.
+     // ponytail: for a def's `args`, a nested `args` (a lambda's `->(x)` in a default value) is
+     // not matched; port it if a corpus ever shows one.
+@@ -133,40 +195,26 @@ fn nested_closing_bracket_moved_before_comment(cx: &Cx, node: &Node, last: &Node
+         k @ (kind::ARRAY_NODE | kind::HASH_NODE | kind::CALL_NODE) => k,
+         _ => return false,
+     };
+-    let container_is_send = node.as_call_node().is_some_and(|c| !crate::ast::is_csend(&c));
++    // children(node).last.last_line, as the caller computed it.
++    let last = match node {
++        Node::ArrayNode { .. } => node.as_array_node().and_then(|a| a.elements().iter().last()),
++        Node::HashNode { .. } => node.as_hash_node().and_then(|h| h.elements().iter().last()),
++        _ => node.as_call_node().and_then(|c| last_argument(&c)),
++    };
++    let Some(last) = last else { return false };
++    let last_line = src.line_of(last.location().end_offset());
+     struct Find<'a, 'pr> {
+         src: &'a crate::source::Source<'a>,
+         want: usize,
+         last_line: usize,
+-        container_is_send: bool,
+         stack: Vec<Node<'pr>>,
+-        /// `nested.chained? || nested.argument?` of the first match.
+-        found: Option<bool>,
++        found: bool,
+     }
+     impl<'pr> Visit<'pr> for Find<'_, 'pr> {
+         fn visit_branch_node_enter(&mut self, d: Node<'pr>) {
+-            if self.found.is_none() && kind::of(&d) == self.want {
+-                let close = match &d {
+-                    Node::ArrayNode { .. } => d.as_array_node().unwrap().closing_loc(),
+-                    Node::HashNode { .. } => Some(d.as_hash_node().unwrap().closing_loc()),
+-                    _ => d.as_call_node().unwrap().closing_loc(),
+-                };
+-                let on_own_line = close.is_some_and(|c| {
+-                    matches!(c.as_slice(), b"}" | b"]" | b")")
+-                        && self.src.line_of(c.start_offset()) == self.last_line
+-                        && self.src.begins_its_line(c.start_offset())
+-                });
+-                if on_own_line {
+-                    // A call owning a block has the block as its parser parent.
+-                    let owns_block = d.as_call_node().is_some_and(|c| c.block().is_some_and(|b| b.as_block_node().is_some()));
+-                    self.found = Some(if owns_block {
+-                        false
+-                    } else if self.stack.is_empty() {
+-                        self.container_is_send
+-                    } else {
+-                        chained_or_argument(&d, &self.stack)
+-                    });
+-                }
++            // each_descendant: the node itself is the stack's first entry, never a candidate.
++            if !self.found && !self.stack.is_empty() && kind::of(&d) == self.want {
++                self.found = nested_closing_bracket_to_move(self.src, &d, self.last_line, &self.stack);
+             }
+             self.stack.push(d);
+         }
+@@ -174,14 +222,59 @@ fn nested_closing_bracket_moved_before_comment(cx: &Cx, node: &Node, last: &Node
+             self.stack.pop();
+         }
+     }
+-    let mut f = Find { src, want, last_line, container_is_send, stack: Vec::new(), found: None };
+-    f.visit(last);
+-    let Some(chained_or_argument) = f.found else { return false };
+-    src.begins_its_line(comment.start) || !chained_or_argument
++    let mut f = Find { src, want, last_line, stack: Vec::new(), found: false };
++    f.visit(node);
++    f.found
++}
++
++/// rubocop-ast `last_argument` of a call: a `&blk` block pass is an argument there.
++fn last_argument<'pr>(c: &ruby_prism::CallNode<'pr>) -> Option<Node<'pr>> {
++    if let Some(b) = c.block().filter(|b| b.as_block_argument_node().is_some()) {
++        return Some(b);
++    }
++    c.arguments().and_then(|a| a.arguments().iter().last())
++}
++
++/// `nested_closing_bracket_to_move?(descendant, line)`.
++fn nested_closing_bracket_to_move(src: &crate::source::Source, d: &Node, line: usize, ancestors: &[Node]) -> bool {
++    let (close, last) = match d {
++        Node::ArrayNode { .. } => {
++            let a = d.as_array_node().unwrap();
++            (a.closing_loc(), a.elements().iter().last())
++        }
++        Node::HashNode { .. } => {
++            let h = d.as_hash_node().unwrap();
++            (Some(h.closing_loc()), h.elements().iter().last())
++        }
++        _ => {
++            let c = d.as_call_node().unwrap();
++            (c.closing_loc(), last_argument(&c))
++        }
++    };
++    // closing_bracket_on_own_line?
++    let Some(close) = close else { return false };
++    if !matches!(close.as_slice(), b"}" | b"]" | b")")
++        || src.line_of(close.start_offset()) != line
++        || !src.begins_its_line(close.start_offset())
++    {
++        return false;
++    }
++    // closing_bracket_moved_before_comment?
++    let Some(last) = last else { return false };
++    let last_end = last.location().end_offset();
++    // new_line_needed_before_closing_brace?(literal)
++    let (_, after) = range_with_surrounding_space(src.text, last.location().start_offset(), last_end, right());
++    let end_range = if src.text.as_bytes().get(after) == Some(&b',') { after + 1 } else { last_end };
++    // A call owning a block has the block as its parser parent: neither chained nor an argument.
++    let owns_block = d.as_call_node().is_some_and(|c| c.block().is_some_and(|b| b.as_block_node().is_some()));
++    if src.comment_on_line(src.line_of(end_range)).is_some() && !owns_block && chained_or_argument(d, ancestors) {
++        return false;
++    }
++    comment_before_closing_brace(src, src.line_of(last_end), src.line_of(close.start_offset()))
+ }
+ 
+-fn left() -> Surrounding {
+-    Surrounding { side: Side::Left, ..Default::default() }
++fn left_continuations() -> Surrounding {
++    Surrounding { side: Side::Left, continuations: true, ..Default::default() }
+ }
+ 
+ fn right() -> Surrounding {
+diff --git a/src/runner.rs b/src/runner.rs
+index 9619c674..4216d5c3 100644
+--- a/src/runner.rs
++++ b/src/runner.rs
+@@ -1830,6 +1830,23 @@ impl FactCollector<'_, '_> {
+         }
+     }
+ 
++    /// IndentationStyle's string ranges take command literals too since 1.92.3 (`each_node(:any_str)`):
++    /// a backtick literal's whole range, or a command heredoc's body up to its terminator.
++    fn xstr_range(
++        &mut self,
++        start: usize,
++        end: usize,
++        opening: ruby_prism::Location,
++        body: usize,
++        term: ruby_prism::Location,
++    ) {
++        if opening.as_slice().starts_with(b"<<") {
++            self.facts.string_ranges.push((self.src.line_start(self.src.line_of(body)), term.start_offset()));
++        } else {
++            self.facts.string_ranges.push((start, end));
++        }
++    }
++
+     /// Body from `body` to the terminator line starting at `term` (ending at `term_end`).
+     fn heredoc(&mut self, body: usize, term: usize, term_end: usize, opening: &[u8]) {
+         let delimiter = self.src.slice(term, term_end).trim().to_string();
+@@ -1864,10 +1881,24 @@ impl<'pr> Visit<'pr> for FactCollector<'_, '_> {
+     fn visit_x_string_node(&mut self, node: &XStringNode<'pr>) {
+         let c = node.content_loc();
+         self.cover(c.start_offset(), c.end_offset());
++        let t = node.closing_loc();
+         if node.opening_loc().as_slice().starts_with(b"<<") {
+-            let t = node.closing_loc();
+             self.heredoc(c.start_offset(), t.start_offset(), t.end_offset(), node.opening_loc().as_slice());
+         }
++        self.xstr_range(
++            node.location().start_offset(),
++            node.location().end_offset(),
++            node.opening_loc(),
++            c.start_offset(),
++            t,
++        );
++    }
++
++    fn visit_interpolated_x_string_node(&mut self, node: &ruby_prism::InterpolatedXStringNode<'pr>) {
++        let t = node.closing_loc();
++        let body = node.parts().first().map_or(t.start_offset(), |p| p.location().start_offset());
++        self.xstr_range(node.location().start_offset(), node.location().end_offset(), node.opening_loc(), body, t);
++        ruby_prism::visit_interpolated_x_string_node(self, node);
+     }
+ 
+     fn visit_regular_expression_node(&mut self, node: &RegularExpressionNode<'pr>) {

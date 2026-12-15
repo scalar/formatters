@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/npm/l/%40scalar%2Fruby-fmt)](https://www.npmjs.com/package/@scalar/ruby-fmt)
 [![Discord](https://img.shields.io/discord/1135330207960678410?style=flat&color=5865F2)](https://discord.gg/scalar)
 
-`rubocop --autocorrect --only Layout`, byte-identical to RuboCop 1.92.2, via [rbcop](https://github.com/costajohnt/rbcop) compiled to WebAssembly and callable from TypeScript on plain Node.
+`rubocop --autocorrect --only Layout`, byte-identical to RuboCop 1.92.3, via [rbcop](https://github.com/costajohnt/rbcop) compiled to WebAssembly and callable from TypeScript on plain Node.
 
 ---
 
@@ -288,7 +288,10 @@ import.meta.resolve('@scalar/ruby-fmt/wasm')
 ## The output is exact by test, and how that is held
 
 rbcop is RuboCop 1.92.2 reimplemented in Rust on Prism — not RuboCop compiled to
-wasm — so by this repository's rule it is not exact by construction. It is exact
+wasm — so by this repository's rule it is not exact by construction. Upstream
+rbcop has not moved to 1.92.3 yet, so `build/rbcop_fmt/rbcop-rubocop-1.92.3.patch`
+ports every Layout change between the two releases, checked against RuboCop
+1.92.3's own spec examples for each Layout cop. It is exact
 by test, and a reimplementation is exact only for as long as something keeps
 checking it.
 
@@ -313,18 +316,19 @@ bugs have turned up, all fixed:
 - A `case/in` guard continued over lines was aligned with its condition rather
   than indented from the `in`. Fixed in rbcop itself, upstream.
 - `Layout/EmptyLineAfterGuardClause` skipped a guard clause followed by a
-  statement on the same line (`break if a; b = 1`) everywhere. RuboCop skips it
-  only where the two share an implicit `begin`, so inside a `begin … end` with
-  no `rescue` it flags it, and then loops against
-  `Layout/EmptyLinesAroundBeginBody` until it gives up. Patched in
-  `build/rbcop_fmt/rbcop-wasm.patch`, so the package now gives up too. Found in
-  the standard library's `time.rb`.
+  statement on the same line (`break if a; b = 1`) everywhere. RuboCop 1.92.2
+  skipped it only where the two share an implicit `begin`, so inside a
+  `begin … end` with no `rescue` it flagged it, and then looped against
+  `Layout/EmptyLinesAroundBeginBody` until it gave up. rbcop was patched to
+  give up too. RuboCop 1.92.3 skips it inside `begin … end` as well, so the
+  patch went, and now both sides leave the line alone. Found in the standard
+  library's `time.rb`.
 
 Each one is a sample in the test, confirmed to fail without its fix.
 
-The oracle's pins are in `build/rbcop_fmt/Gemfile`: rubocop 1.92.2,
-rubocop-ast 1.50.0, parser 3.3.12.0 and prism 1.9.0, the versions rbcop's own
-parity gates ran against. All four are load-bearing — RuboCop's Layout output
+The oracle's pins are in `build/rbcop_fmt/Gemfile`: rubocop 1.92.3, whose
+Layout cops the patch ports, and rubocop-ast 1.50.0, parser 3.3.12.0 and prism
+1.9.0, the versions rbcop's own parity gates ran against. All four are load-bearing — RuboCop's Layout output
 changes between releases, rubocop-ast decides which parser produces the token
 stream the Layout cops see, and the `TargetRubyVersion` this package sets puts
 RuboCop on prism — so they move only when the pinned rbcop moves to a newer

@@ -39,7 +39,7 @@ Applies to these 50 components, each under its own copyright notice:
 - **regex** 1.13.1 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2014 The Rust Project Developers.
 - **regex-automata** 0.4.18 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2014 The Rust Project Developers.
 - **regex-syntax** 0.8.11 (rbcop_fmt.wasm; offered as MIT OR Apache-2.0): Copyright (c) 2014 The Rust Project Developers.
-- **RuboCop** 1.92.2 (rbcop_fmt.wasm): Copyright (c) 2012-26 Bozhidar Batsov. rbcop ports RuboCop's cops and compiles in its config/default.yml and config/obsoletion.yml.
+- **RuboCop** 1.92.3 (rbcop_fmt.wasm): Copyright (c) 2012-26 Bozhidar Batsov. rbcop ports RuboCop's cops and compiles in its config/default.yml and config/obsoletion.yml.
 - **rubocop-capybara** 3.1.0 (rbcop_fmt.wasm): Copyright (c) 2014 Ian MacLeod <ian@nevir.net>.
 - **rubocop-factory_bot** 2.28.0 (rbcop_fmt.wasm): Copyright (c) 2014 Ian MacLeod <ian@nevir.net>.
 - **rubocop-minitest** 0.41.0 (rbcop_fmt.wasm): Copyright (c) 2019-2026 Bozhidar Batsov, Jonas Arvidsson, Koichi ITO.
