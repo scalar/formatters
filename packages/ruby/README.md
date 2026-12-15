@@ -326,6 +326,10 @@ bugs have turned up, all fixed:
 
 Each one is a sample in the test, confirmed to fail without its fix.
 
+Those runs were against RuboCop 1.92.2. After the move to 1.92.3, a 2,140-file
+corpus (the Ruby 3.3 standard library, rubocop 1.92.3, rubocop-ast, parser and
+prism) matched at both widths.
+
 The oracle's pins are in `build/rbcop_fmt/Gemfile`: rubocop 1.92.3, whose
 Layout cops the patch ports, and rubocop-ast 1.50.0, parser 3.3.12.0 and prism
 1.9.0, the versions rbcop's own parity gates ran against. All four are load-bearing — RuboCop's Layout output
